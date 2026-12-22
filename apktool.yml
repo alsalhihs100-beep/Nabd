@@ -1,0 +1,11 @@
+version: 2.11.1
+apkFileName: MC801A.apk
+usesFramework:
+  ids:
+  - 1
+sdkInfo:
+  minSdkVersion: 26
+  targetSdkVersion: 34
+versionInfo:
+  versionCode: 29
+  versionName: '9.6'
