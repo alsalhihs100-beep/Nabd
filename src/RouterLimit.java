@@ -6,14 +6,14 @@ import java.util.Locale;
 
 final class RouterLimit {
     static final class Profile {
-        final String goformId;
+        final String[] goformIds;
         final String enableKey;
         final String downKey;
         final String upKey;
         final boolean kbps;
 
-        Profile(String goformId, String enableKey, String downKey, String upKey, boolean kbps) {
-            this.goformId = goformId;
+        Profile(String[] goformIds, String enableKey, String downKey, String upKey, boolean kbps) {
+            this.goformIds = goformIds;
             this.enableKey = enableKey;
             this.downKey = downKey;
             this.upKey = upKey;
@@ -22,11 +22,11 @@ final class RouterLimit {
     }
 
     static final Profile[] PROFILES = {
-            new Profile("SET_RATE_LIMIT", "rate_limit_enable", "down_rate_limit", "up_rate_limit", true),
-            new Profile("SET_BANDWIDTH_LIMIT", "bandwidth_limit_enable", "bandwidth_limit_down", "bandwidth_limit_up", true),
-            new Profile("SET_QOS_SETTINGS", "qos_switch", "qos_total_down_bw", "qos_total_up_bw", true),
-            new Profile("QOS_SET", "qos_switch", "qos_down_bw", "qos_up_bw", true),
-            new Profile("SET_SPEED_LIMIT", "limit_speed_enable", "limit_down_speed", "limit_up_speed", false)
+            new Profile(new String[]{"SET_RATE_LIMIT", "RATE_LIMIT_SET"}, "rate_limit_enable", "down_rate_limit", "up_rate_limit", true),
+            new Profile(new String[]{"SET_BANDWIDTH_LIMIT", "BANDWIDTH_LIMIT_SET"}, "bandwidth_limit_enable", "bandwidth_limit_down", "bandwidth_limit_up", true),
+            new Profile(new String[]{"SET_QOS_SETTINGS", "SET_QOS", "QOS_SET", "SET_QOS_SETTING", "SET_QOS_CONF"}, "qos_switch", "qos_total_down_bw", "qos_total_up_bw", true),
+            new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS", "SET_QOS_SETTING"}, "qos_switch", "qos_down_bw", "qos_up_bw", true),
+            new Profile(new String[]{"SET_SPEED_LIMIT", "SPEED_LIMIT_SET"}, "limit_speed_enable", "limit_down_speed", "limit_up_speed", false)
     };
 
     static final String PROBE_KEYS =
@@ -39,20 +39,22 @@ final class RouterLimit {
         final boolean supported;
         final boolean enabled;
         final int mbps;
+        final boolean hasUp;
         final Profile profile;
         final String menuNote;
 
-        State(boolean supported, boolean enabled, int mbps, Profile profile, String menuNote) {
+        State(boolean supported, boolean enabled, int mbps, boolean hasUp, Profile profile, String menuNote) {
             this.supported = supported;
             this.enabled = enabled;
             this.mbps = mbps;
+            this.hasUp = hasUp;
             this.profile = profile;
             this.menuNote = menuNote;
         }
 
         String summary() {
             if (!supported) return menuNote;
-            if (!enabled) return "الراوتر يدعم تحديد السرعة • الحدّ غير مفعّل حاليًا";
+            if (!enabled) return "الراوتر يدعم تحديد السرعة (" + profile.enableKey + ") • الحدّ غير مفعّل حاليًا";
             return mbps > 0
                     ? "الحدّ مفعّل على الراوتر: " + mbps + " Mbps لجميع الأجهزة"
                     : "الحدّ مفعّل على الراوتر لجميع الأجهزة";
@@ -76,12 +78,13 @@ final class RouterLimit {
     static State parse(JSONObject j, String menuNote) {
         Profile p = detectProfile(j);
         if (p == null) {
-            return new State(false, false, 0, null, menuNote);
+            return new State(false, false, 0, false, null, menuNote);
         }
         String enRaw = j.optString(p.enableKey, "").trim();
         boolean enabled = "1".equals(enRaw) || "true".equalsIgnoreCase(enRaw) || "on".equalsIgnoreCase(enRaw);
         int mbps = parseMbps(j.optString(p.downKey, ""), p.kbps);
-        return new State(true, enabled, mbps, p, menuNote);
+        boolean hasUp = p.upKey != null && !p.upKey.isEmpty() && hasField(j, p.upKey);
+        return new State(true, enabled, mbps, hasUp, p, menuNote);
     }
 
     static int parseMbps(String raw, boolean kbps) {
@@ -99,14 +102,14 @@ final class RouterLimit {
         return String.valueOf(kbps ? clamped * 1000 : clamped);
     }
 
-    static String buildForm(Profile p, boolean enable, int mbps, String ad) throws Exception {
+    static String buildForm(Profile p, String goformId, boolean enable, int mbps, boolean includeUp, String ad) throws Exception {
         StringBuilder sb = new StringBuilder();
-        sb.append("isTest=false&goformId=").append(URLEncoder.encode(p.goformId, "UTF-8"));
+        sb.append("isTest=false&goformId=").append(URLEncoder.encode(goformId, "UTF-8"));
         sb.append("&").append(p.enableKey).append("=").append(enable ? "1" : "0");
         if (enable) {
             String rate = encodeRate(mbps, p.kbps);
             sb.append("&").append(p.downKey).append("=").append(rate);
-            if (p.upKey != null && !p.upKey.isEmpty()) {
+            if (includeUp && p.upKey != null && !p.upKey.isEmpty()) {
                 sb.append("&").append(p.upKey).append("=").append(rate);
             }
         }
@@ -120,7 +123,7 @@ final class RouterLimit {
             JSONObject j = r.settings(PROBE_KEYS);
             return parse(j, menuNote);
         } catch (Exception e) {
-            return new State(false, false, 0, null, menuNote);
+            return new State(false, false, 0, false, null, menuNote);
         }
     }
 
@@ -129,19 +132,32 @@ final class RouterLimit {
             return "هذا الإصدار من الراوتر لا يدعم تحديد السرعة.";
         }
         Profile p = before.profile;
-        JSONObject j = r.settings(PROBE_KEYS + ",wa_inner_version,cr_version,RD");
-        String v = j.optString("wa_inner_version", "");
-        String c = j.optString("cr_version", "");
-        String rd = j.optString("RD", "");
-        if (v.isEmpty() || rd.isEmpty() || !j.has("cr_version") || j.isNull("RD") || j.isNull("wa_inner_version")) {
-            return "الراوتر لم يؤكد دعم التعديل. لم يُرسل تغيير.";
+        String lastResult = "";
+        String lastId = p.goformIds[0];
+        boolean accepted = false;
+
+        for (String id : p.goformIds) {
+            JSONObject j = r.settings(PROBE_KEYS + ",wa_inner_version,cr_version,RD");
+            String v = j.optString("wa_inner_version", "");
+            String c = j.optString("cr_version", "");
+            String rd = j.optString("RD", "");
+            if (v.isEmpty() || rd.isEmpty() || !j.has("cr_version") || j.isNull("RD") || j.isNull("wa_inner_version")) {
+                return "الراوتر لم يؤكد دعم التعديل. لم يُرسل تغيير.";
+            }
+            String ad = Bands.md(Bands.md(v + c) + rd);
+            String form = buildForm(p, id, enable, mbps, before.hasUp, ad);
+            JSONObject answer = r.request("set", form);
+            String result = answer.optString("result", "");
+            lastId = id;
+            lastResult = result;
+            if ("success".equalsIgnoreCase(result) || "0".equals(result)) {
+                accepted = true;
+                break;
+            }
         }
-        String ad = Bands.md(Bands.md(v + c) + rd);
-        String form = buildForm(p, enable, mbps, ad);
-        JSONObject answer = r.request("set", form);
-        String result = answer.optString("result", "");
-        if (!"success".equalsIgnoreCase(result) && !"0".equals(result)) {
-            return "رفض الراوتر طلب تحديد السرعة (رمز: " + (result.isEmpty() ? "—" : result) + ").";
+
+        if (!accepted) {
+            return "رفض الراوتر طلب تحديد السرعة (" + lastId + ": " + (lastResult.isEmpty() ? "—" : lastResult) + ").\nقد يكون التعديل غير متاح في سوفتوير هذا الإصدار.";
         }
         Thread.sleep(900);
         State after = read(r);
@@ -149,7 +165,7 @@ final class RouterLimit {
             return "أُرسل الطلب للراوتر لكن تعذّر تأكيد الحالة الجديدة.";
         }
         if (after.enabled != enable) {
-            return "استلم الراوتر الطلب لكن لم تتغيّر حالة التقييد.";
+            return "استلم الراوتر الطلب (" + lastId + ") لكن لم تتغيّر حالة التقييد.";
         }
         return enable
                 ? String.format(Locale.US, "تم تفعيل تحديد السرعة على الراوتر: %d Mbps لجميع الأجهزة", Math.max(1, Math.min(1000, mbps)))
