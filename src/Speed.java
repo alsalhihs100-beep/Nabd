@@ -7,8 +7,11 @@ import java.util.Locale;
 import java.util.concurrent.*;
 import java.net.URL;
 final class Speed{
- Main m;LinearLayout screen;
- TextView info,start,status,check; boolean checking;int ticket;
+ Main m;LinearLayout screen,limitControls;
+ TextView info,start,status,check,limitValue,applyBtn,disableBtn;
+ SeekBar slider;
+ boolean checking,applying;int ticket,chosenMbps=10;
+ RouterLimit.State limitState;
  Dial dial;double base=-1;SpeedProbe job;
  ExecutorService exec=Executors.newSingleThreadExecutor();
  Speed(Main context){
@@ -23,26 +26,72 @@ final class Speed{
   LinearLayout limit=m.panel(screen);
   m.title(limit,"حدّ التنزيل لجميع الأجهزة");
   status=m.mid(limit,"لم يفرض نبض أي حدّ على الشبكة",14,m.sub);
+  limitControls=m.column();limitControls.setVisibility(8);m.slot(limit,limitControls,-2,6);
+  limitValue=m.mid(limitControls,"الحدّ المطلوب: 10 Mbps",15,m.mint);
+  slider=new SeekBar(m);slider.setMax(99);slider.setProgress(chosenMbps-1);
+  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar s,int p,boolean fromUser){chosenMbps=p+1;limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");}
+   public void onStartTrackingTouch(SeekBar s){}
+   public void onStopTrackingTouch(SeekBar s){}
+  });
+  m.slot(limitControls,slider,-2,6);
+  LinearLayout presets=m.line(limitControls,6);
+  for(int p:new int[]{5,10,20,50}){
+   TextView btn=m.action(presets,p+"M",false,v->{chosenMbps=p;slider.setProgress(p-1);limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");});
+   m.flex(btn,3);btn.setMinHeight(m.d(40));btn.setTextSize(13);
+  }
+  applyBtn=m.action(limitControls,"تطبيق الحدّ على الراوتر",true,v->applyLimit(true));
+  disableBtn=m.action(limitControls,"إلغاء الحدّ",false,v->applyLimit(false));
   check=m.action(limit,"فحص دعم الراوتر",false,v->inspect());
-  m.mid(limit,"يقرأ أسماء الخيارات محليًا فقط، ولا يغيّر إعدادات الراوتر.",12,m.sub);
+  m.mid(limit,"يتحقق من دعم الراوتر ويطبّق الحدّ عبر إعداداته عند التوفر.",12,m.sub);
   refresh();
  }
- void resetCheck(){ticket++;checking=false;status.setText("لم يفرض نبض أي حدّ على الشبكة");refresh();}
+ void resetCheck(){ticket++;checking=false;applying=false;limitState=null;limitControls.setVisibility(8);status.setText("لم يفرض نبض أي حدّ على الشبكة");refresh();}
  void inspect(){
-  if(checking||job!=null)return;
+  if(checking||applying||job!=null)return;
   if(!m.active){status.setText("سجّل الدخول إلى الراوتر أولًا");return;}
   checking=true;int t=++ticket;Router router=m.router;
-  status.setText("جارٍ قراءة قائمة الراوتر…");refresh();
+  status.setText("جارٍ فحص دعم الراوتر…");refresh();
   m.pool.execute(()->{
-   String result=LimitMenu.read(router);
+   RouterLimit.State result=RouterLimit.read(router);
    m.runOnUiThread(()->{if(t!=ticket||m.dead||m.router!=router)return;
-    checking=false;status.setText(result+"\nلم يُطبّق أي حدّ");refresh();});
+    checking=false;limitState=result;
+    if(result.supported&&result.mbps>0){
+     chosenMbps=Math.max(1,Math.min(100,result.mbps));
+     slider.setProgress(chosenMbps-1);
+     limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");
+    }
+    limitControls.setVisibility(result.supported?0:8);
+    status.setText(result.summary());refresh();});
+  });
+ }
+ void applyLimit(boolean enable){
+  if(checking||applying||job!=null||limitState==null||!limitState.supported)return;
+  if(!m.active){status.setText("سجّل الدخول إلى الراوتر أولًا");return;}
+  applying=true;int t=++ticket;Router router=m.router;RouterLimit.State before=limitState;int target=chosenMbps;
+  status.setText(enable?"جارٍ تطبيق الحدّ على الراوتر…":"جارٍ إلغاء الحدّ من الراوتر…");refresh();
+  m.pool.execute(()->{
+   String msg;
+   try{msg=RouterLimit.apply(router,before,enable,target);}
+   catch(Exception e){msg=router.reason(e);}
+   RouterLimit.State after=RouterLimit.read(router);
+   final String finalMsg=msg;
+   m.runOnUiThread(()->{if(t!=ticket||m.dead||m.router!=router)return;
+    applying=false;limitState=after;
+    limitControls.setVisibility(after.supported?0:8);
+    status.setText(finalMsg);refresh();});
   });
  }
  void show(){m.pages[3].setVisibility(8);screen.setVisibility(0);m.scroll.scrollTo(0,0);}
  void hide(){cancel();screen.setVisibility(8);if(m.page==3)m.pages[3].setVisibility(0);m.scroll.scrollTo(0,0);}
  void refresh(){
-  check.setEnabled(!checking&&job==null);start.setEnabled(!checking);
+  boolean busy=checking||applying;
+  check.setEnabled(!busy&&job==null);start.setEnabled(!busy);
+  slider.setEnabled(!busy&&job==null);
+  applyBtn.setEnabled(!busy&&job==null&&limitState!=null&&limitState.supported);
+  disableBtn.setEnabled(!busy&&job==null&&limitState!=null&&limitState.supported&&limitState.enabled);
+  disableBtn.setVisibility(limitState!=null&&limitState.supported&&limitState.enabled?0:8);
+  applyBtn.setText(limitState!=null&&limitState.enabled?"تحديث الحدّ":"تطبيق الحدّ على الراوتر");
   start.setText(job!=null?"إيقاف":base>0?"إعادة القياس":"ابدأ القياس");
  }
  void cancel(){if(job==null)return;job.cancel();job=null;dial.set(base);info.setText("توقّف القياس");refresh();}
