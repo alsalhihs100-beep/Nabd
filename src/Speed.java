@@ -1,21 +1,26 @@
 package local.mc;
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
 import android.view.*;
 import android.widget.*;
 import android.graphics.*;
 import android.net.*;
-import java.util.Locale;
+import android.text.*;
+import java.util.*;
 import java.util.concurrent.*;
 import java.net.URL;
 final class Speed{
- Main m;LinearLayout screen,limitControls;
- TextView info,start,status,check,limitValue,applyBtn,disableBtn;
- SeekBar slider;
- boolean checking,applying;int ticket,chosenMbps=10;
- RouterLimit.State limitState;
+ Main m;LinearLayout screen,appList;
+ TextView info,start,status,addAppBtn,unblockAllBtn;
+ final LinkedHashSet<String> watchedApps=new LinkedHashSet<>();
+ final LinkedHashSet<String> blockedApps=new LinkedHashSet<>();
  Dial dial;double base=-1;SpeedProbe job;
  ExecutorService exec=Executors.newSingleThreadExecutor();
  Speed(Main context){
   m=context;screen=m.column();m.slot(m.root,screen,-2,0);screen.setVisibility(8);
+  loadSavedApps();
+  AppBlockVpnService.listener=()->m.runOnUiThread(()->{if(!m.dead)syncFromVpn();});
   LinearLayout head=m.line(screen,4);
   m.flex(m.action(head,"رجوع",false,v->hide()),0);
   TextView title=m.title(head,"سرعة الشبكة");title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,2));
@@ -23,75 +28,180 @@ final class Speed{
   dial=new Dial();m.slot(top,dial,m.d(Math.min(230,Math.max(162,m.getResources().getConfiguration().screenHeightDp/4))),2);
   info=m.mid(top,"٣ خوادم  •  حتى 20 MiB من بيانات القياس",12,m.sub);
   start=m.action(top,"ابدأ القياس",true,v->{if(job!=null)cancel();else begin();});
-  LinearLayout limit=m.panel(screen);
-  m.title(limit,"حدّ التنزيل لجميع الأجهزة");
-  status=m.mid(limit,"لم يفرض نبض أي حدّ على الشبكة",14,m.sub);
-  limitControls=m.column();limitControls.setVisibility(8);m.slot(limit,limitControls,-2,6);
-  limitValue=m.mid(limitControls,"الحدّ المطلوب: 10 Mbps",15,m.mint);
-  slider=new SeekBar(m);slider.setMax(99);slider.setProgress(chosenMbps-1);
-  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(SeekBar s,int p,boolean fromUser){chosenMbps=p+1;limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");}
-   public void onStartTrackingTouch(SeekBar s){}
-   public void onStopTrackingTouch(SeekBar s){}
-  });
-  m.slot(limitControls,slider,-2,6);
-  LinearLayout presets=m.line(limitControls,6);
-  for(int p:new int[]{5,10,20,50}){
-   TextView btn=m.action(presets,p+"M",false,v->{chosenMbps=p;slider.setProgress(p-1);limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");});
-   m.flex(btn,3);btn.setMinHeight(m.d(40));btn.setTextSize(13);
-  }
-  applyBtn=m.action(limitControls,"تطبيق الحدّ على الراوتر",true,v->applyLimit(true));
-  disableBtn=m.action(limitControls,"إلغاء الحدّ",false,v->applyLimit(false));
-  check=m.action(limit,"فحص دعم الراوتر",false,v->inspect());
-  m.mid(limit,"يتحقق من دعم الراوتر ويطبّق الحدّ عبر إعداداته عند التوفر.",12,m.sub);
+  LinearLayout block=m.panel(screen);
+  m.title(block,"تقييد التطبيقات");
+  status=m.mid(block,"لم يُحجب أي تطبيق عن الإنترنت",14,m.sub);
+  appList=m.column();m.slot(block,appList,-2,6);
+  addAppBtn=m.action(block,"إضافة تطبيق",true,v->pickApp());
+  unblockAllBtn=m.action(block,"فك الحجب عن الكل",false,v->unblockAll());
+  m.mid(block,"يقطع الإنترنت عن التطبيقات المحجوبة فقط عبر VPN محلي.",12,m.sub);
+  renderApps();
   refresh();
  }
- void resetCheck(){ticket++;checking=false;applying=false;limitState=null;limitControls.setVisibility(8);status.setText("لم يفرض نبض أي حدّ على الشبكة");refresh();}
- void inspect(){
-  if(checking||applying||job!=null)return;
-  if(!m.active){status.setText("سجّل الدخول إلى الراوتر أولًا");return;}
-  checking=true;int t=++ticket;Router router=m.router;
-  status.setText("جارٍ فحص دعم الراوتر…");refresh();
-  m.pool.execute(()->{
-   RouterLimit.State result=RouterLimit.read(router);
-   m.runOnUiThread(()->{if(t!=ticket||m.dead||m.router!=router)return;
-    checking=false;limitState=result;
-    if(result.supported&&result.mbps>0){
-     chosenMbps=Math.max(1,Math.min(100,result.mbps));
-     slider.setProgress(chosenMbps-1);
-     limitValue.setText("الحدّ المطلوب: "+chosenMbps+" Mbps");
+ void loadSavedApps(){
+  Set<String> w=m.prefs.getStringSet("watched_apps",null);
+  Set<String> b=m.prefs.getStringSet("blocked_apps",null);
+  if(w!=null)watchedApps.addAll(w);
+  if(b!=null){blockedApps.addAll(b);watchedApps.addAll(b);}
+ }
+ void saveApps(){
+  m.prefs.edit()
+   .putStringSet("watched_apps",new HashSet<>(watchedApps))
+   .putStringSet("blocked_apps",new HashSet<>(blockedApps))
+   .apply();
+ }
+ void syncFromVpn(){
+  if(!AppBlockVpnService.running&&!blockedApps.isEmpty()&&VpnService.prepare(m)==null){
+   blockedApps.clear();saveApps();
+  }
+  renderApps();refresh();
+ }
+ void resetCheck(){renderApps();refresh();}
+ void renderApps(){
+  appList.removeAllViews();
+  PackageManager pm=m.getPackageManager();
+  if(watchedApps.isEmpty()){
+   TextView empty=m.mid(appList,"اضغط «إضافة تطبيق» لاختيار التطبيقات مثل تيك توك أو يوتيوب.",13,m.sub);
+   empty.setPadding(0,m.d(4),0,m.d(4));
+  }else{
+   for(final String pkg:new ArrayList<>(watchedApps)){
+    ApplicationInfo ai;
+    try{ai=pm.getApplicationInfo(pkg,0);}
+    catch(PackageManager.NameNotFoundException e){watchedApps.remove(pkg);blockedApps.remove(pkg);saveApps();continue;}
+    final boolean blocked=blockedApps.contains(pkg);
+    LinearLayout row=m.line(appList,6);
+    row.setPadding(m.d(8),m.d(6),m.d(8),m.d(6));
+    row.setBackground(m.glass(Glass.KEY,0,14));
+    ImageView icon=new ImageView(m);
+    icon.setImageDrawable(pm.getApplicationIcon(ai));
+    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(m.d(28),m.d(28));
+    ip.rightMargin=m.d(8);
+    row.addView(icon,ip);
+    TextView name=m.txt(row,pm.getApplicationLabel(ai).toString(),15,m.white,Gravity.RIGHT);
+    m.flex(name,4);
+    TextView toggle=m.action(row,blocked?"فك الحجب":"حجب",blocked,v->toggleApp(pkg));
+    LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(m.d(92),m.d(40));
+    tp.leftMargin=m.d(6);
+    toggle.setLayoutParams(tp);toggle.setMinHeight(m.d(40));toggle.setTextSize(13);
+    TextView del=m.action(row,"×",false,v->removeApp(pkg));
+    LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(m.d(38),m.d(40));
+    del.setLayoutParams(dp);del.setMinHeight(m.d(40));del.setTextSize(16);
+   }
+  }
+  if(blockedApps.isEmpty()){
+   status.setText("لم يُحجب أي تطبيق عن الإنترنت");
+   status.setTextColor(m.sub);
+  }else if(AppBlockVpnService.running){
+   status.setText("محجوب عن الإنترنت: "+blockedApps.size()+" تطبيق • نشط");
+   status.setTextColor(m.mint);
+  }else{
+   status.setText("محدد للحجب: "+blockedApps.size()+" تطبيق (بانتظار التفعيل)");
+   status.setTextColor(m.sub);
+  }
+  unblockAllBtn.setVisibility(blockedApps.isEmpty()?8:0);
+ }
+ void toggleApp(String pkg){
+  if(blockedApps.contains(pkg))blockedApps.remove(pkg);
+  else blockedApps.add(pkg);
+  saveApps();
+  applyVpn();
+  renderApps();refresh();
+ }
+ void removeApp(String pkg){
+  boolean wasBlocked=blockedApps.remove(pkg);
+  watchedApps.remove(pkg);
+  saveApps();
+  if(wasBlocked)applyVpn();
+  renderApps();refresh();
+ }
+ void unblockAll(){
+  if(blockedApps.isEmpty())return;
+  blockedApps.clear();saveApps();
+  applyVpn();
+  renderApps();refresh();
+ }
+ void applyVpn(){
+  if(blockedApps.isEmpty()){
+   Intent stop=new Intent(m,AppBlockVpnService.class).setAction(AppBlockVpnService.ACTION_STOP);
+   m.startService(stop);
+   return;
+  }
+  Intent prep=VpnService.prepare(m);
+  if(prep!=null){
+   m.startActivityForResult(prep,902);
+   return;
+  }
+  startVpnService();
+ }
+ void onVpnResult(boolean ok){
+  if(ok&&!blockedApps.isEmpty()){
+   startVpnService();
+  }else if(!ok){
+   blockedApps.clear();saveApps();
+   m.toast("يلزم منح صلاحية الـ VPN لحجب التطبيقات");
+  }
+  renderApps();refresh();
+ }
+ void startVpnService(){
+  Intent i=new Intent(m,AppBlockVpnService.class).setAction(AppBlockVpnService.ACTION_UPDATE);
+  i.putStringArrayListExtra(AppBlockVpnService.EXTRA_APPS,new ArrayList<>(blockedApps));
+  if(android.os.Build.VERSION.SDK_INT>=26)m.startForegroundService(i);
+  else m.startService(i);
+ }
+ void pickApp(){
+  final PackageManager pm=m.getPackageManager();
+  Intent mainIntent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+  List<ResolveInfo> resolved=pm.queryIntentActivities(mainIntent,0);
+  final ArrayList<String> allPkgs=new ArrayList<>();
+  final ArrayList<String> allNames=new ArrayList<>();
+  HashSet<String> seen=new HashSet<>();
+  seen.add(m.getPackageName());
+  seen.addAll(watchedApps);
+  ArrayList<ResolveInfo> sorted=new ArrayList<>(resolved);
+  Collections.sort(sorted,(a,b)->a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString()));
+  for(ResolveInfo ri:sorted){
+   String pkg=ri.activityInfo.packageName;
+   if(seen.add(pkg)){
+    allPkgs.add(pkg);
+    allNames.add(ri.loadLabel(pm).toString());
+   }
+  }
+  if(allPkgs.isEmpty()){m.toast("تمت إضافة جميع التطبيقات المتاحة");return;}
+  LinearLayout box=m.column();box.setPadding(m.d(14),m.d(8),m.d(14),m.d(4));
+  EditText search=new EditText(m);search.setHint("ابحث عن تطبيق (مثل TikTok)…");search.setSingleLine(true);
+  box.addView(search);
+  ListView lv=new ListView(m);
+  final ArrayList<String> shownNames=new ArrayList<>(allNames);
+  final ArrayList<String> shownPkgs=new ArrayList<>(allPkgs);
+  final ArrayAdapter<String> adapter=new ArrayAdapter<>(m,android.R.layout.simple_list_item_1,shownNames);
+  lv.setAdapter(adapter);
+  box.addView(lv,new LinearLayout.LayoutParams(-1,m.d(320)));
+  search.addTextChangedListener(new TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+   public void onTextChanged(CharSequence s,int st,int b,int c){
+    String q=s.toString().trim().toLowerCase(Locale.US);
+    shownNames.clear();shownPkgs.clear();
+    for(int i=0;i<allNames.size();i++){
+     if(q.isEmpty()||allNames.get(i).toLowerCase(Locale.US).contains(q)||allPkgs.get(i).toLowerCase(Locale.US).contains(q)){
+      shownNames.add(allNames.get(i));shownPkgs.add(allPkgs.get(i));
+     }
     }
-    limitControls.setVisibility(result.supported?0:8);
-    status.setText(result.summary());refresh();});
+    adapter.notifyDataSetChanged();
+   }
+   public void afterTextChanged(Editable s){}
   });
- }
- void applyLimit(boolean enable){
-  if(checking||applying||job!=null||limitState==null||!limitState.supported)return;
-  if(!m.active){status.setText("سجّل الدخول إلى الراوتر أولًا");return;}
-  applying=true;int t=++ticket;Router router=m.router;RouterLimit.State before=limitState;int target=chosenMbps;
-  status.setText(enable?"جارٍ تطبيق الحدّ على الراوتر…":"جارٍ إلغاء الحدّ من الراوتر…");refresh();
-  m.pool.execute(()->{
-   String msg;
-   try{msg=RouterLimit.apply(router,before,enable,target);}
-   catch(Exception e){msg=router.reason(e);}
-   RouterLimit.State after=RouterLimit.read(router);
-   final String finalMsg=msg;
-   m.runOnUiThread(()->{if(t!=ticket||m.dead||m.router!=router)return;
-    applying=false;limitState=after;
-    limitControls.setVisibility(after.supported?0:8);
-    status.setText(finalMsg);refresh();});
+  final AlertDialog dlg=new AlertDialog.Builder(m).setTitle("اختر تطبيقاً").setView(box).setNegativeButton("إغلاق",null).create();
+  lv.setOnItemClickListener((p,v,pos,id)->{
+   String pkg=shownPkgs.get(pos);
+   watchedApps.add(pkg);saveApps();
+   dlg.dismiss();
+   renderApps();refresh();
   });
+  dlg.show();
  }
- void show(){m.pages[3].setVisibility(8);screen.setVisibility(0);m.scroll.scrollTo(0,0);}
+ void show(){m.pages[3].setVisibility(8);screen.setVisibility(0);m.scroll.scrollTo(0,0);renderApps();refresh();}
  void hide(){cancel();screen.setVisibility(8);if(m.page==3)m.pages[3].setVisibility(0);m.scroll.scrollTo(0,0);}
  void refresh(){
-  boolean busy=checking||applying;
-  check.setEnabled(!busy&&job==null);start.setEnabled(!busy);
-  slider.setEnabled(!busy&&job==null);
-  applyBtn.setEnabled(!busy&&job==null&&limitState!=null&&limitState.supported);
-  disableBtn.setEnabled(!busy&&job==null&&limitState!=null&&limitState.supported&&limitState.enabled);
-  disableBtn.setVisibility(limitState!=null&&limitState.supported&&limitState.enabled?0:8);
-  applyBtn.setText(limitState!=null&&limitState.enabled?"تحديث الحدّ":"تطبيق الحدّ على الراوتر");
   start.setText(job!=null?"إيقاف":base>0?"إعادة القياس":"ابدأ القياس");
  }
  void cancel(){if(job==null)return;job.cancel();job=null;dial.set(base);info.setText("توقّف القياس");refresh();}

@@ -619,6 +619,7 @@ public class Main extends Activity{
  protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
   if(code==82&&result==RESULT_OK&&data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme()))atlas.directory.load(data.getData(),"");
+  if(code==902)speed.onVpnResult(result==RESULT_OK);
  }
 SharedPreferences prefs;boolean alerts;
  public void onRequestPermissionsResult(int code,String[] names,int[] results){
