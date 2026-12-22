@@ -13,7 +13,13 @@ final class SpeedProbe{
  long spent;boolean series;
  static double rate(long bytes,long ns){return bytes*8000d/Math.max(1,ns);}
  static double ceiling(double base,int pct){return base*Math.max(0,Math.min(100,pct))/100d;}
- void cancel(){cancelled=true;}
+ void cancel(){
+  cancelled=true;
+  final HttpURLConnection active=connection;
+  if(active!=null)new Thread(()->{
+   try{active.disconnect();}catch(RuntimeException ignored){}
+  },"stop-speed-test").start();
+ }
  static String error(Exception e){
   if(e instanceof UnknownHostException)return "تعذّر العثور على الخادم (DNS)";
   if(e instanceof SocketTimeoutException)return "انتهت مهلة الخادم";
@@ -49,6 +55,7 @@ final class SpeedProbe{
    if(limit<65536)break;
    HttpURLConnection h=connection=(HttpURLConnection)url.openConnection();
    try{
+    if(cancelled)throw new InterruptedIOException();
     h.setUseCaches(false);h.setInstanceFollowRedirects(false);
     h.setRequestProperty("Accept-Encoding","identity");h.setRequestProperty("Cache-Control","no-cache");
     h.setRequestProperty("Range","bytes=0-"+(limit-1));
@@ -78,7 +85,7 @@ final class SpeedProbe{
       if(size>0&&part==size)break;
      }
     }
-   }catch(IOException e){if(total<262144||finish<=start)throw e;break;}
+   }catch(IOException e){if(cancelled||total<262144||finish<=start)throw e;break;}
    finally{h.disconnect();connection=null;}
    if(finish-start>2500000000L)break;
   }

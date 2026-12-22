@@ -4,3 +4,6 @@ build/
 *.apk
 .env
 local.properties
+
+.gradle/
+.idea/

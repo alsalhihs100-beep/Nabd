@@ -12,6 +12,7 @@ final class Network {
   if(raw.isEmpty())return "غير متاح";
   Matcher m=Pattern.compile("(?i)^(?:LTE|NR5G|NR|5G|4G)?[ _-]*(?:BAND|B|N)?[ _-]*([1-9][0-9]{0,2})$").matcher(raw);
   if(!m.matches())return raw;
+  if(!matchesRadio(raw,prefix))return "غير متاح";
   int n=Integer.parseInt(m.group(1));
   String code=prefix+n;
   int f=0;
@@ -29,6 +30,12 @@ final class Network {
   }
   return code+(f==0?"":"   ·   "+f+" MHz");
  }
+ static boolean matchesRadio(String raw,String prefix){
+  String code=raw.toUpperCase(Locale.US).replaceAll("[ _-]","");
+  if(code.startsWith("NR")||code.startsWith("5G")||code.matches("N[0-9]+"))return prefix.equals("n");
+  if(code.startsWith("LTE")||code.startsWith("4G")||code.matches("B[0-9]+"))return prefix.equals("B");
+  return true;
+ }
  boolean inferred;
  String note="";
  static boolean signal(String raw){
@@ -39,17 +46,19 @@ final class Network {
   String t=get(o,"network_type").toUpperCase(Locale.US).replaceAll("[ _-]","");
   String b=get(o,"wan_active_band"),n=get(o,"nr5g_action_band");
   String primary=get(o,"lte_ca_pcell_band");
-  if(!valid(b)&&valid(primary)&&!t.contains("GSM")&&!t.contains("UMTS")&&!t.contains("WCDMA")&&!t.contains("EDGE")&&!t.contains("GPRS")&&!t.startsWith("HS")&&!t.startsWith("2G")&&!t.startsWith("3G"))b=primary;
+  if(!matchesRadio(b,"B"))b="";
+  if(!matchesRadio(n,"n"))n="";
+  if(!valid(b)&&matchesRadio(primary,"B")&&valid(primary)&&!t.contains("GSM")&&!t.contains("UMTS")&&!t.contains("WCDMA")&&!t.contains("EDGE")&&!t.contains("GPRS")&&!t.startsWith("HS")&&!t.startsWith("2G")&&!t.startsWith("3G"))b=primary;
   if(t.contains("SEARCH")||t.contains("SCANNING")||t.equals("REGISTERING")||t.equals("CONNECTING")){gen="جارٍ البحث";return;}
   if(t.contains("NOSERVICE")||t.equals("OFFLINE")||t.equals("NONETWORK")||t.equals("NOTREGISTERED")){gen="لا توجد خدمة";return;}
   if(t.contains("LIMITEDSERVICE")){gen="خدمة محدودة";return;}
   boolean dual=t.contains("ENDC")||t.contains("NSA")||((t.contains("LTE")||t.contains("4G"))&&(t.contains("5G")||t.contains("NR")));
-  if(dual||t.equals("SA")||t.startsWith("NR")||t.contains("5G")){
+  if(dual||t.equals("SA")||t.equals("SANR")||t.startsWith("NR")||t.contains("5G")){
    gen=dual?"5G + 4G":"5G";band=show(n,"n");
    if(dual)extra=show(b,"B");
   }else if(t.contains("LTE")||t.startsWith("4G")){
    gen="4G";band=show(b,"B");
-  }else if(t.contains("UMTS")||t.contains("WCDMA")||t.contains("HS")||t.startsWith("3G")||t.equals("UTRAN")){
+  }else if(t.contains("UMTS")||t.contains("WCDMA")||t.contains("HS")||t.startsWith("3G")||t.equals("UTRAN")||t.equals("HSPA+")){
    gen="3G";band=b.matches("(?i)(?:LTE|NR|B[0-9]|N[0-9]).*")?"":b;
   }else if(t.contains("GSM")||t.contains("GPRS")||t.contains("EDGE")||t.startsWith("2G")||t.equals("GERAN")){
    gen="2G";band=b.matches("(?i)(?:LTE|NR|B[0-9]|N[0-9]).*")?"":b;

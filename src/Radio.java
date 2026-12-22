@@ -5,7 +5,7 @@ final class Radio {
  static String mode(String raw){
   String t=raw.toUpperCase(Locale.US).replaceAll("[ _-]","");
   if(t.contains("ENDC")||t.contains("NSA"))return "5G NSA  +  4G";
-  if(t.matches("(NR|NR5G|5G)?SA|SA5G"))return "5G SA";
+  if(t.matches("(NR|NR5G|5G)?SA|SA5G|SANR"))return "5G SA";
   return "";
  }
  static double db(String raw){
