@@ -24,6 +24,8 @@ final class Readout{
   return v.isEmpty()?"—":v;
  }
  static String lead(Sample s){
+  if("2G".equals(s.gen))return "الجيل الثاني";
+  if("3G".equals(s.gen))return "الجيل الثالث";
   if(s.inferred)return "تقدير";
   if(s.present[0]&&s.present[1])return "اتصال مزدوج";
   if(s.present[1])return s.mode.contains("SA")?"اتصال مستقل":"الجيل الخامس";

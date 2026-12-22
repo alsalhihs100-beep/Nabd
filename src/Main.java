@@ -275,7 +275,7 @@ public class Main extends Activity{
   if(last==null||!last.mode.equals(s.mode)||!java.util.Arrays.equals(last.band,s.band)){
    if(events.size()==10)events.remove(0);events.add(s.stamp()+"   "+s.mode+"   "+s.band[1]+"  "+s.band[0]);
   }
-  if(!s.configured.isEmpty())savedMode=s.configured;
+  savedMode=s.configured;
   ScreenState state=new ScreenState(requested,savedMode,s);
   if(state.verified){fastUntil=0;requested="";}
   last=s;latestTitle="‎"+state.title;mode.setText(latestTitle);lead.setText(Readout.lead(s));note.setText(state.description);note.setVisibility(state.description.isEmpty()?8:0);

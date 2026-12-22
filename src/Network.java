@@ -48,9 +48,10 @@ final class Network {
   String primary=get(o,"lte_ca_pcell_band");
   if(!matchesRadio(b,"B"))b="";
   if(!matchesRadio(n,"n"))n="";
-  if(!valid(b)&&matchesRadio(primary,"B")&&valid(primary)&&!t.contains("GSM")&&!t.contains("UMTS")&&!t.contains("WCDMA")&&!t.contains("EDGE")&&!t.contains("GPRS")&&!t.startsWith("HS")&&!t.startsWith("2G")&&!t.startsWith("3G"))b=primary;
+  boolean legacy=t.equals("GERAN")||t.equals("UTRAN")||t.contains("HS");
+  if(!legacy&&!valid(b)&&matchesRadio(primary,"B")&&valid(primary)&&!t.contains("GSM")&&!t.contains("UMTS")&&!t.contains("WCDMA")&&!t.contains("EDGE")&&!t.contains("GPRS")&&!t.startsWith("HS")&&!t.startsWith("2G")&&!t.startsWith("3G"))b=primary;
   if(t.contains("SEARCH")||t.contains("SCANNING")||t.equals("REGISTERING")||t.equals("CONNECTING")){gen="جارٍ البحث";return;}
-  if(t.contains("NOSERVICE")||t.equals("OFFLINE")||t.equals("NONETWORK")||t.equals("NOTREGISTERED")){gen="لا توجد خدمة";return;}
+  if(t.contains("NOSERVICE")||t.equals("OFFLINE")||t.equals("NONETWORK")||t.equals("NOTREGISTERED")||t.equals("DISCONNECTED")||t.equals("NOSIGNAL")){gen="لا توجد خدمة";return;}
   if(t.contains("LIMITEDSERVICE")){gen="خدمة محدودة";return;}
   boolean dual=t.contains("ENDC")||t.contains("NSA")||((t.contains("LTE")||t.contains("4G"))&&(t.contains("5G")||t.contains("NR")));
   if(dual||t.equals("SA")||t.equals("SANR")||t.startsWith("NR")||t.contains("5G")){
