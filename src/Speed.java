@@ -11,8 +11,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.net.URL;
 final class Speed{
- Main m;LinearLayout screen,appList;
- TextView info,start,status,addAppBtn,unblockAllBtn;
+ Main m;LinearLayout screen,appList,netControls;
+ TextView info,start,status,addAppBtn,unblockAllBtn,netStatus,netCheckBtn,netDisableBtn;
+ boolean netChecking,netApplying;int netTicket;
+ RouterFilter.State netState;
  final LinkedHashSet<String> watchedApps=new LinkedHashSet<>();
  final LinkedHashSet<String> blockedApps=new LinkedHashSet<>();
  Dial dial;double base=-1;SpeedProbe job;
@@ -29,12 +31,21 @@ final class Speed{
   info=m.mid(top,"٣ خوادم  •  حتى 20 MiB من بيانات القياس",12,m.sub);
   start=m.action(top,"ابدأ القياس",true,v->{if(job!=null)cancel();else begin();});
   LinearLayout block=m.panel(screen);
-  m.title(block,"تقييد التطبيقات");
+  m.title(block,"تقييد التطبيقات (هذا الهاتف)");
   status=m.mid(block,"لم يُحجب أي تطبيق عن الإنترنت",14,m.sub);
   appList=m.column();m.slot(block,appList,-2,6);
   addAppBtn=m.action(block,"إضافة تطبيق",true,v->pickApp());
   unblockAllBtn=m.action(block,"فك الحجب عن الكل",false,v->unblockAll());
-  m.mid(block,"يقطع الإنترنت عن التطبيقات المحجوبة فقط عبر VPN محلي.",12,m.sub);
+  m.mid(block,"يقطع الإنترنت عن التطبيقات المحجوبة على هذا الهاتف فقط عبر VPN محلي.",12,m.sub);
+  LinearLayout net=m.panel(screen);
+  m.title(net,"حجب شامل لكل الشبكة (الراوتر)");
+  netStatus=m.mid(net,"افحص دعم الراوتر لحجب التطبيقات والمواقع على جميع الأجهزة.",14,m.sub);
+  netControls=m.column();netControls.setVisibility(8);m.slot(net,netControls,-2,6);
+  LinearLayout netRow=m.line(netControls,6);
+  m.flex(m.action(netRow,"حجب تيك توك",true,v->applyNet("tiktok.com,tiktokv.com,byteoversea.com,musical.ly")),0);
+  m.flex(m.action(netRow,"حجب يوتيوب",false,v->applyNet("youtube.com,youtu.be,googlevideo.com")),3);
+  netDisableBtn=m.action(netControls,"إلغاء الحجب الشبكي",false,v->disableNet());
+  netCheckBtn=m.action(net,"فحص دعم الراوتر للحجب الشبكي",false,v->inspectNet());
   renderApps();
   refresh();
  }
@@ -51,12 +62,57 @@ final class Speed{
    .apply();
  }
  void syncFromVpn(){
-  if(!AppBlockVpnService.running&&!blockedApps.isEmpty()&&VpnService.prepare(m)==null){
+  if(!AppBlockVpnService.running&&!AppBlockVpnService.lastError.isEmpty()){
    blockedApps.clear();saveApps();
+   m.toast(AppBlockVpnService.lastError);
   }
   renderApps();refresh();
  }
- void resetCheck(){renderApps();refresh();}
+ void resetCheck(){netTicket++;netChecking=false;netApplying=false;netState=null;netControls.setVisibility(8);netStatus.setText("افحص دعم الراوتر لحجب التطبيقات والمواقع على جميع الأجهزة.");renderApps();refresh();}
+ void inspectNet(){
+  if(netChecking||netApplying)return;
+  if(!m.active){netStatus.setText("سجّل الدخول إلى الراوتر أولًا");return;}
+  netChecking=true;int t=++netTicket;Router router=m.router;
+  netStatus.setText("جارٍ فحص دعم الراوتر للحجب الشبكي…");netCheckBtn.setEnabled(false);
+  m.pool.execute(()->{
+   RouterFilter.State res=RouterFilter.read(router);
+   m.runOnUiThread(()->{if(t!=netTicket||m.dead||m.router!=router)return;
+    netChecking=false;netCheckBtn.setEnabled(true);netState=res;
+    netControls.setVisibility(res.supported?0:8);
+    netStatus.setText(res.supported?(res.enabled?"الحجب الشبكي مفعّل على الراوتر":"الراوتر يدعم الحجب الشبكي لجميع الأجهزة"):res.note);
+   });
+  });
+ }
+ void applyNet(String domains){
+  if(netChecking||netApplying||netState==null||!netState.supported)return;
+  netApplying=true;int t=++netTicket;Router router=m.router;RouterFilter.State before=netState;
+  netStatus.setText("جارٍ تطبيق الحجب على الراوتر…");
+  m.pool.execute(()->{
+   String msg;
+   try{msg=RouterFilter.applyDomains(router,before,true,domains);}
+   catch(Exception e){msg=router.reason(e);}
+   RouterFilter.State after=RouterFilter.read(router);
+   final String finalMsg=msg;
+   m.runOnUiThread(()->{if(t!=netTicket||m.dead||m.router!=router)return;
+    netApplying=false;netState=after;netControls.setVisibility(after.supported?0:8);netStatus.setText(finalMsg);
+   });
+  });
+ }
+ void disableNet(){
+  if(netChecking||netApplying||netState==null||!netState.supported)return;
+  netApplying=true;int t=++netTicket;Router router=m.router;RouterFilter.State before=netState;
+  netStatus.setText("جارٍ إلغاء الحجب الشبكي…");
+  m.pool.execute(()->{
+   String msg;
+   try{msg=RouterFilter.applyDomains(router,before,false,"");}
+   catch(Exception e){msg=router.reason(e);}
+   RouterFilter.State after=RouterFilter.read(router);
+   final String finalMsg=msg;
+   m.runOnUiThread(()->{if(t!=netTicket||m.dead||m.router!=router)return;
+    netApplying=false;netState=after;netControls.setVisibility(after.supported?0:8);netStatus.setText(finalMsg);
+   });
+  });
+ }
  void renderApps(){
   appList.removeAllViews();
   PackageManager pm=m.getPackageManager();
@@ -88,14 +144,17 @@ final class Speed{
     del.setLayoutParams(dp);del.setMinHeight(m.d(40));del.setTextSize(16);
    }
   }
-  if(blockedApps.isEmpty()){
+  if(!AppBlockVpnService.lastError.isEmpty()&&blockedApps.isEmpty()){
+   status.setText(AppBlockVpnService.lastError);
+   status.setTextColor(m.hot);
+  }else if(blockedApps.isEmpty()){
    status.setText("لم يُحجب أي تطبيق عن الإنترنت");
    status.setTextColor(m.sub);
   }else if(AppBlockVpnService.running){
    status.setText("محجوب عن الإنترنت: "+blockedApps.size()+" تطبيق • نشط");
    status.setTextColor(m.mint);
   }else{
-   status.setText("محدد للحجب: "+blockedApps.size()+" تطبيق (بانتظار التفعيل)");
+   status.setText("محدد للحجب: "+blockedApps.size()+" تطبيق (جارٍ التفعيل…)");
    status.setTextColor(m.sub);
   }
   unblockAllBtn.setVisibility(blockedApps.isEmpty()?8:0);

@@ -28,6 +28,7 @@ public final class AppBlockVpnService extends VpnService {
     }
 
     static volatile boolean running;
+    static volatile String lastError = "";
     static volatile Set<String> activeApps = Collections.emptySet();
     static volatile Listener listener;
 
@@ -39,12 +40,14 @@ public final class AppBlockVpnService extends VpnService {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_STOP;
         if (ACTION_STOP.equals(action)) {
+            lastError = "";
             shutdown();
             stopSelf();
             return START_NOT_STICKY;
         }
         ArrayList<String> list = intent != null ? intent.getStringArrayListExtra(EXTRA_APPS) : null;
         if (list == null || list.isEmpty()) {
+            lastError = "";
             shutdown();
             stopSelf();
             return START_NOT_STICKY;
@@ -55,6 +58,7 @@ public final class AppBlockVpnService extends VpnService {
 
     @Override
     public void onRevoke() {
+        lastError = "تم سحب صلاحية الـ VPN من النظام";
         shutdown();
         stopSelf();
     }
@@ -66,15 +70,21 @@ public final class AppBlockVpnService extends VpnService {
     }
 
     private void applyApps(Set<String> pkgs) {
+        lastError = "";
         closeTunOnly();
         try {
             Builder b = new Builder();
             b.setSession("نبض - تقييد التطبيقات");
             b.setMtu(1500);
+            b.setBlocking(true);
             b.addAddress("10.8.0.2", 32);
             b.addRoute("0.0.0.0", 0);
-            b.addAddress("fd00:10:8::2", 128);
-            b.addRoute("::", 0);
+            b.addDnsServer("10.8.0.1");
+            try {
+                b.addAddress("fd00:10:8::2", 128);
+                b.addRoute("::", 0);
+            } catch (Exception ignored) {
+            }
 
             int added = 0;
             for (String pkg : pkgs) {
@@ -86,6 +96,7 @@ public final class AppBlockVpnService extends VpnService {
                 }
             }
             if (added == 0) {
+                lastError = "لم يُعثر على التطبيق المحدد";
                 shutdown();
                 stopSelf();
                 return;
@@ -93,6 +104,7 @@ public final class AppBlockVpnService extends VpnService {
 
             tun = b.establish();
             if (tun == null) {
+                lastError = "تعذّر إنشاء نفق الـ VPN (تأكد من عدم تشغيل VPN آخر)";
                 shutdown();
                 stopSelf();
                 return;
@@ -108,6 +120,7 @@ public final class AppBlockVpnService extends VpnService {
             drainThread = new Thread(() -> drainTun(pfd), "nabd-app-block");
             drainThread.start();
         } catch (Exception e) {
+            lastError = "تعذّر تشغيل الحجب: " + e.getClass().getSimpleName();
             shutdown();
             stopSelf();
         }
