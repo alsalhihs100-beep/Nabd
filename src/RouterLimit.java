@@ -2,7 +2,12 @@ package local.mc;
 
 import org.json.JSONObject;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class RouterLimit {
     static final class Profile {
@@ -24,16 +29,26 @@ final class RouterLimit {
     static final Profile[] PROFILES = {
             new Profile(new String[]{"SET_RATE_LIMIT", "RATE_LIMIT_SET", "SET_TRAFFIC_LIMIT", "RATE_LIMIT"}, "rate_limit_enable", "down_rate_limit", "up_rate_limit", true),
             new Profile(new String[]{"SET_BANDWIDTH_LIMIT", "BANDWIDTH_LIMIT_SET"}, "bandwidth_limit_enable", "bandwidth_limit_down", "bandwidth_limit_up", true),
+            new Profile(new String[]{"SET_BANDWIDTH_LIMIT", "SET_RATE_LIMIT"}, "bw_limit_enable", "bw_down_limit", "bw_up_limit", true),
+            new Profile(new String[]{"SET_SPEED_LIMIT", "SPEED_LIMIT_SET"}, "speed_limit_enable", "down_speed_limit", "up_speed_limit", true),
+            new Profile(new String[]{"SET_SPEED_LIMIT", "SPEED_LIMIT_SET"}, "limit_speed_enable", "limit_down_speed", "limit_up_speed", false),
             new Profile(new String[]{"SET_QOS_SETTINGS", "SET_QOS", "QOS_SET", "SET_QOS_SETTING", "SET_QOS_CONF"}, "qos_switch", "qos_total_down_bw", "qos_total_up_bw", true),
             new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS", "SET_QOS_SETTING"}, "qos_switch", "qos_down_bw", "qos_up_bw", true),
-            new Profile(new String[]{"SET_SPEED_LIMIT", "SPEED_LIMIT_SET"}, "limit_speed_enable", "limit_down_speed", "limit_up_speed", false)
+            new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS"}, "qos_switch", "qos_down_rate", "qos_up_rate", true),
+            new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS"}, "qos_enable", "qos_down_bw", "qos_up_bw", true),
+            new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS"}, "qos_enable", "qos_down_rate", "qos_up_rate", true),
+            new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS"}, "qos_enable", "qos_max_down", "qos_max_up", true),
+            new Profile(new String[]{"SET_TRAFFIC_CONTROL", "SET_TC_CONFIG", "SET_QOS"}, "tc_enable", "tc_down_bw", "tc_up_bw", true),
+            new Profile(new String[]{"SET_TRAFFIC_CONTROL", "SET_RATE_LIMIT"}, "traffic_control_enable", "down_rate_limit", "up_rate_limit", true)
     };
 
-    static final String PROBE_KEYS =
-            "rate_limit_enable,down_rate_limit,up_rate_limit,"
-            + "bandwidth_limit_enable,bandwidth_limit_down,bandwidth_limit_up,"
-            + "qos_switch,qos_total_down_bw,qos_total_up_bw,qos_down_bw,qos_up_bw,"
-            + "limit_speed_enable,limit_down_speed,limit_up_speed";
+    static final String[] PROBE_BATCHES = {
+            "rate_limit_enable,down_rate_limit,up_rate_limit,bandwidth_limit_enable,bandwidth_limit_down,bandwidth_limit_up,bw_limit_enable,bw_down_limit,bw_up_limit,limit_speed_enable,limit_down_speed,limit_up_speed,speed_limit_enable,down_speed_limit,up_speed_limit",
+            "qos_switch,qos_enable,qos_mode,qos_type,qos_total_down_bw,qos_total_up_bw,qos_down_bw,qos_up_bw,qos_max_down,qos_max_up,qos_down_rate,qos_up_rate,qos_download,qos_upload,qos_rule,qos_list",
+            "tc_enable,tc_down_bw,tc_up_bw,traffic_control_enable,traffic_shaping_enable,max_down_bw,max_up_bw,wan_down_bw,wan_up_bw,lan_qos_enable,guest_wifi_rate_limit,wa_inner_version,cr_version"
+    };
+
+    static final String PROBE_KEYS = PROBE_BATCHES[0] + "," + PROBE_BATCHES[1] + "," + PROBE_BATCHES[2];
 
     static final class State {
         final boolean supported;
@@ -117,14 +132,81 @@ final class RouterLimit {
         return sb.toString();
     }
 
+    static JSONObject probeAll(Router r) {
+        JSONObject merged = new JSONObject();
+        for (String batch : PROBE_BATCHES) {
+            try {
+                JSONObject part = r.settings(batch);
+                for (Iterator<String> it = part.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    merged.put(k, part.optString(k, ""));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return merged;
+    }
+
+    static String scanWebUiHits() {
+        LinkedHashSet<String> hits = new LinkedHashSet<>();
+        Pattern p = Pattern.compile("(?i)\\b([a-z0-9_]*(?:qos|rate_?limit|bandwidth_?limit|speed_?limit|traffic_?(?:control|shaping)|tc_enable)[a-z0-9_]*)\\b");
+        for (String path : new String[]{"js/service.js", "js/config/menu.js"}) {
+            try {
+                String js = LimitMenu.load(path);
+                if (js == null || js.isEmpty()) continue;
+                Matcher m = p.matcher(js);
+                while (m.find() && hits.size() < 6) {
+                    hits.add(m.group(1));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (hits.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String h : hits) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(h);
+        }
+        return sb.toString();
+    }
+
+    static String buildDiagnosticNote(String menuNote, JSONObject j, String uiHits) {
+        ArrayList<String> foundKeys = new ArrayList<>();
+        if (j != null) {
+            for (Iterator<String> it = j.keys(); it.hasNext(); ) {
+                String k = it.next();
+                if ("wa_inner_version".equals(k) || "cr_version".equals(k)) continue;
+                String v = j.optString(k, "").trim();
+                if (!v.isEmpty() && !"null".equalsIgnoreCase(v)) {
+                    foundKeys.add(k + "=" + v);
+                }
+            }
+        }
+        String ver = j != null ? j.optString("wa_inner_version", "").trim() : "";
+        StringBuilder sb = new StringBuilder(menuNote);
+        if (!ver.isEmpty()) sb.append("\nالإصدار: ").append(ver);
+        if (!foundKeys.isEmpty()) {
+            sb.append("\nمفاتيح نشطة: ");
+            for (int i = 0; i < foundKeys.size(); i++) {
+                if (i > 0) sb.append("، ");
+                sb.append(foundKeys.get(i));
+            }
+        } else {
+            sb.append("\nفُحصت 40+ دالة ومفتاح تقييد ولم يرجع الراوتر أي قيمة.");
+        }
+        if (!uiHits.isEmpty()) {
+            sb.append("\nإشارات في ملفات الواجهة: ").append(uiHits);
+        }
+        return sb.toString();
+    }
+
     static State read(Router r) {
         String menuNote = LimitMenu.read(r);
-        try {
-            JSONObject j = r.settings(PROBE_KEYS);
-            return parse(j, menuNote);
-        } catch (Exception e) {
-            return new State(false, false, 0, false, null, menuNote);
-        }
+        JSONObject j = probeAll(r);
+        State s = parse(j, menuNote);
+        if (s.supported) return s;
+        String uiHits = scanWebUiHits();
+        return new State(false, false, 0, false, null, buildDiagnosticNote(menuNote, j, uiHits));
     }
 
     static String apply(Router r, State before, boolean enable, int mbps) throws Exception {
@@ -137,7 +219,7 @@ final class RouterLimit {
         boolean accepted = false;
 
         for (String id : p.goformIds) {
-            JSONObject j = r.settings(PROBE_KEYS + ",wa_inner_version,cr_version,RD");
+            JSONObject j = r.settings(p.enableKey + "," + p.downKey + (before.hasUp ? "," + p.upKey : "") + ",wa_inner_version,cr_version,RD");
             String v = j.optString("wa_inner_version", "");
             String c = j.optString("cr_version", "");
             String rd = j.optString("RD", "");

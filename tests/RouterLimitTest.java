@@ -59,4 +59,17 @@ public class RouterLimitTest {
         assertTrue(formDisable.contains("rate_limit_enable=0"));
         assertFalse(formDisable.contains("down_rate_limit="));
     }
+
+    @Test
+    public void buildsDiagnosticNoteWithVersionAndKeys() throws Exception {
+        JSONObject j = new JSONObject()
+                .put("wa_inner_version", "BD_MC801AV1.0.0B01")
+                .put("qos_mode", "priority")
+                .put("rate_limit_enable", "");
+        String note = RouterLimit.buildDiagnosticNote("لم يظهر خيار", j, "SET_QOS");
+        assertTrue(note.contains("BD_MC801AV1.0.0B01"));
+        assertTrue(note.contains("qos_mode=priority"));
+        assertTrue(note.contains("SET_QOS"));
+        assertFalse(note.contains("rate_limit_enable="));
+    }
 }
