@@ -12,6 +12,11 @@ public class RouterLimitTest {
         assertFalse(unsupported.supported);
         assertEquals("غير مدعوم", unsupported.summary());
 
+        JSONObject blankKeys = new JSONObject()
+                .put("rate_limit_enable", "")
+                .put("down_rate_limit", "");
+        assertFalse(RouterLimit.parse(blankKeys, "غير مدعوم").supported);
+
         JSONObject rate = new JSONObject()
                 .put("rate_limit_enable", "1")
                 .put("down_rate_limit", "20000")

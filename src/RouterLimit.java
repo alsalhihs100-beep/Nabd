@@ -22,7 +22,7 @@ final class RouterLimit {
     }
 
     static final Profile[] PROFILES = {
-            new Profile(new String[]{"SET_RATE_LIMIT", "RATE_LIMIT_SET"}, "rate_limit_enable", "down_rate_limit", "up_rate_limit", true),
+            new Profile(new String[]{"SET_RATE_LIMIT", "RATE_LIMIT_SET", "SET_TRAFFIC_LIMIT", "RATE_LIMIT"}, "rate_limit_enable", "down_rate_limit", "up_rate_limit", true),
             new Profile(new String[]{"SET_BANDWIDTH_LIMIT", "BANDWIDTH_LIMIT_SET"}, "bandwidth_limit_enable", "bandwidth_limit_down", "bandwidth_limit_up", true),
             new Profile(new String[]{"SET_QOS_SETTINGS", "SET_QOS", "QOS_SET", "SET_QOS_SETTING", "SET_QOS_CONF"}, "qos_switch", "qos_total_down_bw", "qos_total_up_bw", true),
             new Profile(new String[]{"SET_QOS", "QOS_SET", "SET_QOS_SETTINGS", "SET_QOS_SETTING"}, "qos_switch", "qos_down_bw", "qos_up_bw", true),
@@ -72,7 +72,7 @@ final class RouterLimit {
     }
 
     private static boolean hasField(JSONObject j, String key) {
-        return j.has(key) && !j.isNull(key);
+        return j.has(key) && !j.isNull(key) && !j.optString(key, "").trim().isEmpty();
     }
 
     static State parse(JSONObject j, String menuNote) {
