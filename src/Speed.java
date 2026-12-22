@@ -258,8 +258,8 @@ final class Speed{
   });
   dlg.show();
  }
- void show(){m.pages[3].setVisibility(8);screen.setVisibility(0);m.scroll.scrollTo(0,0);renderApps();refresh();}
- void hide(){cancel();screen.setVisibility(8);if(m.page==3)m.pages[3].setVisibility(0);m.scroll.scrollTo(0,0);}
+ void show(){m.highlight(1);m.pages[3].setVisibility(8);screen.setVisibility(0);m.scroll.scrollTo(0,0);renderApps();refresh();}
+ void hide(){m.highlight(3);cancel();screen.setVisibility(8);if(m.page==3)m.pages[3].setVisibility(0);m.scroll.scrollTo(0,0);}
  void refresh(){
   start.setText(job!=null?"إيقاف":base>0?"إعادة القياس":"ابدأ القياس");
  }
@@ -294,14 +294,14 @@ final class Speed{
    c.save();c.translate(getWidth()/2,getHeight()*.603f);
    shown+=(target-shown)*.19f;if(Math.abs(target-shown)>.001)postInvalidateDelayed(16);
    RectF bounds=new RectF(-r,-r,r,r);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-   p.setColor(0xff283259);p.setStrokeWidth(9*d);c.drawArc(bounds,145,250,false,p);
-   p.setShader(new LinearGradient(-r,0,r,0,new int[]{0xff56fbef,0xff328aff,0xffd68aff},null,Shader.TileMode.CLAMP));
+   p.setColor(0xffe5d1bf);p.setStrokeWidth(9*d);c.drawArc(bounds,145,250,false,p);
+   p.setShader(new LinearGradient(-r,0,r,0,new int[]{0xffa1340c,0xffff912a,0xffbc4610},null,Shader.TileMode.CLAMP));
    c.drawArc(bounds,145,250*shown,false,p);p.setShader(null);
-   for(int i=0;i<=50;i++){c.save();c.rotate(145+i*5);p.setStrokeWidth(d);p.setColor(i<=shown*50?m.mint:0xff50658f);c.drawLine(r-10*d,0,r-(i%5==0?19:14)*d,0,p);c.restore();}
+   for(int i=0;i<=50;i++){c.save();c.rotate(145+i*5);p.setStrokeWidth(d);p.setColor(i<=shown*50?m.mint:0xff917768);c.drawLine(r-10*d,0,r-(i%5==0?19:14)*d,0,p);c.restore();}
    c.save();c.rotate(145+250*shown);p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);c.drawCircle(r,0,3*d,p);c.restore();
    p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(.39f*r);
    String text=speed<0?"—":Sample.num(speed);if(p.measureText(text)>1.42*r)p.setTextSize(p.getTextSize()*1.42f*r/p.measureText(text));
-   c.drawText(text,0,.04f*r,p);p.setTextSize(14*d);p.setColor(m.mint);c.drawText("Mbps",0,.31f*r,p);
+   p.setColor(m.white);c.drawText(text,0,.04f*r,p);p.setTextSize(14*d);p.setColor(m.mint);c.drawText("Mbps",0,.31f*r,p);
    p.setColor(m.sub);p.setTextSize(11*d);c.drawText("0",-.68f*r,r*.67f,p);c.drawText("1000+",.68f*r,r*.67f,p);c.restore();
   }
  }

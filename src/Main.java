@@ -14,12 +14,12 @@ import java.util.concurrent.*;
 import org.json.JSONObject;
 
 public class Main extends Activity{
- final int mint=Art.C[0],violet=Art.C[1],white=Art.WHITE,sub=Art.DIM,ink=0xff071528,card=0xff111e32,edge=0xff23334a,hot=0xffff9a94;
+ final int mint=Art.C[0],violet=Art.C[1],white=Art.WHITE,sub=Art.DIM,ink=0xffffffff,card=0xff111e32,edge=0xff23334a,hot=0xffa32d21;
  final Handler timer=new Handler();
  final ExecutorService pool=Executors.newSingleThreadExecutor();
  final ArrayList<Sample> samples=new ArrayList<>();
  final ArrayList<String> events=new ArrayList<>();
- final String[] tabs={"الشبكة","التحليل","الموقع","الأدوات"};
+ final String[] tabs={"الشبكة","السرعة","الموقع","الأدوات"};
  final TextView[] buttons=new TextView[4];
  final LinearLayout[] pages=new LinearLayout[4];
  Router router=new Router();
@@ -74,22 +74,22 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   9.7",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   10.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
-  head.addView(new Art.Pulse(this),d(42),d(29));live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xff486cff,18));
+  live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffc97740,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
   footerHost=column();slot(shell,footerHost,-2,0);footerHost.setVisibility(8);footerHost.setPadding(d(12),d(4),d(12),d(6));
   nav=line(shell,0);nav.setPadding(d(8),d(7),d(8),d(9));nav.setBackground(glass(Glass.NAV,0,22));
   LinearLayout.LayoutParams navPos=(LinearLayout.LayoutParams)nav.getLayoutParams();navPos.setMargins(d(11),d(4),d(11),d(8));
   loginPage=column();slot(root,loginPage,-2,0);buildLogin();
   for(int i=0;i<4;i++){pages[i]=column();slot(root,pages[i],-2,0);pages[i].setVisibility(8);}
-  for(int i=3;i>=0;i--){int k=i;buttons[i]=action(nav,tabs[i],false,v->go(k));flex(buttons[i],2);buttons[i].setTextSize(12);buttons[i].setMinHeight(d(54));buttons[i].setCompoundDrawablePadding(d(3));}
+  for(int i=3;i>=0;i--){int k=i;buttons[i]=action(nav,tabs[i],false,v->{if(k==1){go(3);speed.show();}else go(k);});flex(buttons[i],2);buttons[i].setTextSize(12);buttons[i].setMinHeight(d(54));buttons[i].setCompoundDrawablePadding(d(3));}
   nav.setVisibility(8);
   LinearLayout home=pages[0];
   buildBoard(home);
   stats=panel(pages[1]);details=panel(pages[1]);log=panel(pages[1]);
   atlas=new Atlas(this,pages[2]);
-  LinearLayout ctrl=panel(pages[3]);title(ctrl,"العرض");
+  LinearLayout ctrl=panel(pages[3]);title(ctrl,"الشبكة");action(ctrl,"تحليل الإشارة",false,v->go(1));
   speed=new Speed(this);action(ctrl,"سرعة الشبكة",true,v->speed.show());
   interval=action(ctrl,"",false,v->chooseInterval());
   span=action(ctrl,"الرسم  ·  24 قراءة",false,v->cycleSpan());
@@ -114,19 +114,23 @@ public class Main extends Activity{
   status=mid(l,"",14,hot);mid(loginPage,"HTTP غير مشفّر • استخدم شبكة موثوقة",12,sub);
  }
  Speed speed;
+ void highlight(int index){
+  for(int i=0;i<4;i++){
+   buttons[i].setTextColor(i==index?ink:sub);
+   buttons[i].setBackground(glass(i==index?Glass.CTA:Glass.KEY,i==index?mint:0,26));
+   buttons[i].setCompoundDrawables(null,new Glass.Mark(i,i==index?ink:sub,d(21)),null,null);
+  }
+ }
  void go(int index){
   if(speed.screen.getVisibility()==0)speed.hide();
   if(opened!=null)opened.dismiss();
   page=index;if(index==0)expand(false);else nav.setVisibility(0);
-  for(int i=0;i<4;i++){
-   pages[i].setVisibility(i==index?0:8);buttons[i].setTextColor(i==index?mint:sub);
-   buttons[i].setBackground(i==index?glass(Glass.PANE,mint,17):null);
-   buttons[i].setCompoundDrawables(null,new Glass.Mark(i,i==index?mint:sub,d(21)),null,null);
-  }
-  if(index==1)renderStats();if(index==2||index==0){atlas.mount(index==0);atlas.start(index==2);}else atlas.stop();
+  for(int i=0;i<4;i++)pages[i].setVisibility(i==index?0:8);
+  highlight(index==1?3:index);
+  if(index==1)renderStats();if(index==2){atlas.mount(false);atlas.start(true);}else atlas.stop();
   pages[index].setAlpha(.38f);pages[index].animate().alpha(1).setDuration(180).start();scroll.scrollTo(0,0);
  }
- public void onBackPressed(){if(speed.screen.getVisibility()==0){speed.hide();return;}if(opened!=null){opened.dismiss();return;}if(visible&&(page!=0||expanded))go(0);else super.onBackPressed();}
+ public void onBackPressed(){if(speed.screen.getVisibility()==0){go(0);return;}if(opened!=null){opened.dismiss();return;}if(visible&&(page!=0||expanded))go(0);else super.onBackPressed();}
  void lock(boolean b){busy=b;enter.setEnabled(!b);guest.setEnabled(!b);pw.setEnabled(!b);reveal.setEnabled(!b);}
  void stop(){timer.removeCallbacksAndMessages(null);}
  void dashboard(){
@@ -138,7 +142,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   9.7");
+  loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   10.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -156,30 +160,37 @@ public class Main extends Activity{
  }
  boolean expanded;
  LinearLayout signals,extra;
- TextView carriers; Orbit orbit;TextView more,gesture;
+ TextView carriers; Titanium keys;TextView more,gesture;
  LinearLayout mapHost;
  void buildHero(){
   mapHost=column();slot(monitor,mapHost,-2,4);
   signals=column();slot(monitor,signals,-2,0);
-  orbit=new Orbit(this);
+  keys=new Titanium(this);
   int height=getResources().getConfiguration().screenHeightDp;
-  slot(signals,orbit,d(Math.max(165,Math.min(252,(int)(height*.28)))),0);
+  slot(signals,keys,d(Math.max(228,Math.min(365,height-392))),0);
   carriers=mid(signals,"",14,mint);carriers.setVisibility(8);
-  gesture=mid(signals,"",14,sub);gesture.setMinimumHeight(d(35));
-  gesture.setOnClickListener(v->{if(!active){orbit.performClick();return;}if(orbit.dual)chooseSolo();else openRadio(4);});
+  gesture=mid(signals,"",13,sub);gesture.setMinimumHeight(d(32));
+  gesture.setOnClickListener(v->expand(!expanded));
+ }
+ void toggleRadio(int index){
+  if(!active){toast("سجّل الدخول للتحكم");return;}
+  if(historic!=null||last==null||paused||last.inferred){toast("حدّث القراءة المباشرة أولًا");return;}
+  int target=RadioSwitch.target(last.present[0],last.present[1],index);
+  if(target<0){toast("اختر شبكة بديلة قبل فصل آخر جيل");openRadio();return;}
+  openRadio(target,true);
  }
  void chooseSolo(){
   if(!active){toast("سجّل الدخول أولًا");return;}
   new AlertDialog.Builder(this).setTitle("أي جيل تبي تحتفظ فيه؟").setItems(new String[]{"‎5G فقط  ·  يتطلب شبكة مستقلة","‎4G فقط"},(dlg,i)->openRadio(i==0?5:3)).setNegativeButton("رجوع",null).show();
  }
  void drawHero(Sample s){
-  signals.setVisibility(0);orbit.show(s);
+  signals.setVisibility(0);keys.show(s);
   boolean missing=s.present[0]&&s.freq[0].isEmpty()||s.present[1]&&s.freq[1].isEmpty();
   String msg=s.secondary.isEmpty()?"":"ترددات إضافية  ‎"+s.secondary;
   if(missing)msg+=(msg.isEmpty()?"":"\n")+(active?"التردد ناقص من الراوتر • اضغط للتفاصيل":"سجّل الدخول لقراءة الترددات");
   carriers.setText(msg);carriers.setVisibility(msg.isEmpty()?8:0);
   carriers.setOnClickListener(v->go(1));
-  gesture.setText(!active?"المس الفقاعة للتفاصيل":orbit.dual?"←   اسحب للفصل   →":"اسحب للدمج");
+  gesture.setText(!active?"قراءة فقط":s.inferred?"اتصال تقديري":historic!=null?"قراءة سابقة":"المس للتبديل  ·  اضغط مطوّلًا للتفاصيل");
   if(plot.filter>=0&&!s.present[plot.filter])plot.filter=-1;
   if(historic==null)chartTitle.setText(chartName());
  }
@@ -195,10 +206,10 @@ public class Main extends Activity{
   signals.setVisibility(8);plot.filter=-1;more.setVisibility(8);
  }
  void buildBoard(LinearLayout home){
-  summary=panel(home);summary.setPadding(d(12),d(3),d(12),d(3));((LinearLayout.LayoutParams)summary.getLayoutParams()).topMargin=0;
+  summary=panel(home);summary.setBackground(null);summary.setPadding(d(12),d(3),d(12),d(3));((LinearLayout.LayoutParams)summary.getLayoutParams()).topMargin=0;
   LinearLayout top=line(summary,0);
-  mode=txt(top,"…",18,white,Gravity.LEFT);flex(mode,0);
-  lead=txt(top,"الشبكة",13,mint,Gravity.RIGHT);lead.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+  mode=mid(summary,"…",32,white);mode.setTypeface(Typeface.create("serif",Typeface.BOLD_ITALIC));mode.setMaxLines(2);
+  lead=mid(top,"الشبكة",13,mint);
   note=mid(summary,"",13,sub);note.setVisibility(8);
   editHost=column();slot(home,editHost,-2,0);editHost.setVisibility(8);
   monitor=column();slot(home,monitor,-2,0);
@@ -235,9 +246,9 @@ public class Main extends Activity{
    if(s==null){mode.setText(latestTitle);lead.setText(Readout.lead(last));chartTitle.setText(chartName());plotLabel.setText("اسحب لقراءة السجل");}
    else{mode.setText("‎"+s.mode);lead.setText("سجل  "+s.stamp());chartTitle.setText("‎"+s.stamp());plotLabel.setText("ارفع إصبعك للعودة");}
   };
-  change=action(monitor,"تغيير الشبكة",true,v->openRadio());
-  change.setTextColor(white);change.setTextSize(19);change.setMinHeight(d(52));
-  change.setBackground(shape(0xff0064ef,0xff6331e2,28));
+  change=action(monitor,"الشبكة والترددات",true,v->openRadio());
+  change.setTextColor(ink);change.setTextSize(17);change.setMinHeight(d(52));
+  change.setBackground(glass(Glass.CTA,0,26));
   change.setPadding(0,0,0,0);
   LinearLayout actions=line(monitor,8);
   pause=action(actions,"إيقاف",false,v->toggle());flex(pause,0);pause.setTextSize(13);
@@ -257,7 +268,7 @@ public class Main extends Activity{
   for(int i=0;i<2;i++){
    double v=s.db[i];bars[i].show(v);
    quality[i].setText(Double.isNaN(v)?"—":Radio.quality(v));
-   quality[i].setTextColor(Double.isNaN(v)?sub:v>=-90?mint:v>=-100?0xffffce73:hot);
+   quality[i].setTextColor(Double.isNaN(v)?sub:v>=-90?mint:v>=-100?0xff894008:hot);
    for(int j=0;j<7;j++){
     String text=Readout.field(s,j,i);cells[j][i].setText("‎"+text);
     cells[j][i].setAlpha(text.equals("—")?.5f:1f);
@@ -337,7 +348,8 @@ public class Main extends Activity{
 
  boolean writing;
  void openRadio(){openRadio(-1);}
- void openRadio(final int preset){
+ void openRadio(final int preset){openRadio(preset,false);}
+ void openRadio(final int preset,final boolean quick){
   if(!active){toast("سجّل الدخول أولًا");return;}
   if(writing||!visible||opened!=null)return;
   
@@ -351,12 +363,16 @@ public class Main extends Activity{
     finishRadio();
     if(!foreground)return;
     if(s==null){explain("تعذّرت القراءة","تحقق من اتصال الراوتر وجلسة الدخول.");return;}
+    if(visible&&page==0&&quick){
+     Editor e=new Editor(s);e.index=preset;Plan p=e.plan();
+     if(p.reason(s).isEmpty()&&!p.matches(s)){e.confirm(p,false);return;}
+    }
     if(visible&&page==0){menu(s);if(preset>=0&&opened!=null)opened.select(preset);}
    });
   });
  }
  void menu(Bands.State s){new Editor(s).show();}
- void finishRadio(){writing=false;change.setText("تغيير الشبكة");schedule();}
+ void finishRadio(){writing=false;change.setText("الشبكة والترددات");schedule();}
  final class Editor{
   Bands.State state;boolean reading;
   void dismiss(){
@@ -384,7 +400,7 @@ public class Main extends Activity{
    l.setPadding(d(11),d(8),d(11),d(11));return l;
   }
   TextView small(LinearLayout parent,String label,int c,View.OnClickListener listener){
-   TextView v=mid(parent,label,13,c);v.setLayoutParams(new LinearLayout.LayoutParams(-2,d(40)));
+   TextView v=mid(parent,label,13,c);v.setLayoutParams(new LinearLayout.LayoutParams(-2,d(48)));
    v.setPadding(d(8),0,d(8),0);v.setOnClickListener(listener);v.setFocusable(true);return v;
   }
   void show(){
@@ -523,10 +539,11 @@ public class Main extends Activity{
    for(int k=1;k<3;k++)if(!p.want[k].isEmpty())description+="\n‎"+Bands.label(k,p.want[k]);
    final boolean trial=!revert&&Legacy.isLegacy(p.want[0]);
    if(trial)description+="\nتجربة لمدة 30 ثانية تقريبًا. سيحاول التطبيق استرجاع الإعداد السابق إذا لم يسجّل الراوتر على الجيل المطلوب. أبقِ التطبيق مفتوحًا.";
+   if(p.want[0].equals("Only_5G"))description+="\nيتطلب 5G مستقلًا (SA). قد تفقد الخدمة عند فصل 4G.";
    if(p.want[0].equals("Only_GSM"))description+="\nحماية 2G أضعف.";
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(description+"\n\nقد ينقطع الإنترنت. ابقَ متصلًا بواي فاي الراوتر.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
-    if(!foreground||dead||!active||writing||!visible)return;
+    if(!foreground||dead||!active||writing||!visible||page!=0)return;
     dismiss();writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
     Router r=router;int id=epoch;
     pool.execute(()->{
@@ -542,7 +559,7 @@ public class Main extends Activity{
      }catch(Exception ex){msg="لم يتأكد التغيير. تحقّق من الاتصال والإعدادات.";}
      String m="";try{m=Bands.read(r).value(0);}catch(Exception ignored){}
      final String saved=m,report=msg;
-     runOnUiThread(()->{if(dead||id!=epoch)return;savedMode=saved;requested="";afterChange();if(foreground)explain("تغيير الشبكة",report);});
+     runOnUiThread(()->{if(dead||id!=epoch)return;savedMode=saved;requested=p.want[0].equals(saved)?saved:"";afterChange();if(foreground)explain("الشبكة والترددات",report);});
     });
    }).show();
   }
@@ -623,7 +640,7 @@ public class Main extends Activity{
  }
 SharedPreferences prefs;boolean alerts;
  public void onRequestPermissionsResult(int code,String[] names,int[] results){
-  if(code==71&&(page==2||page==0)&&visible)atlas.start(false);
+  if(code==71&&(page==2)&&visible)atlas.start(false);
  }
  void cycleSpan(){
   plot.span=plot.span==24?60:plot.span==60?120:24;prefs.edit().putInt("span",plot.span).apply();plot.invalidate();
@@ -659,7 +676,7 @@ SharedPreferences prefs;boolean alerts;
     runOnUiThread(()->{if(dead||token!=epoch)return;lock(false);
      if(!foreground)return;
      if(data.length()==0||(!sample.present[0]&&!sample.present[1]&&sample.raw.isEmpty()))problem("لا توجد قياسات");
-     else {render(sample);if(page==0||page==2)atlas.read(data,sample);}schedule();
+     else {render(sample);if(page==2)atlas.read(data,sample);}schedule();
     });
    }catch(Exception e){
     runOnUiThread(()->{if(dead||token!=epoch)return;lock(false);problem("تعذّر الاتصال");schedule();});
@@ -667,7 +684,7 @@ SharedPreferences prefs;boolean alerts;
   });
  }
  void problem(String s){atlas.clear();String info=savedMode.isEmpty()?requested:savedMode;clearScreen(s);heroMessage(s,info.isEmpty()?"":Bands.label(0,info));live.setText("غير متصل");renderStats();note.setVisibility(0);note.setText(s+" • "+(active?"تحقق من شبكة الراوتر":"جرّب تسجيل الدخول"));}
- protected void onResume(){super.onResume();foreground=true;if(visible&&(page==2||page==0))atlas.start(false);if(visible&&!paused&&!busy)poll();}
+ protected void onResume(){super.onResume();foreground=true;if(visible&&(page==2))atlas.start(false);if(visible&&!paused&&!busy)poll();}
  protected void onPause(){speed.cancel();atlas.stop();foreground=false;reveal.setChecked(false);stop();super.onPause();}
  protected void onDestroy(){dead=true;speed.exec.shutdownNow();atlas.close();pool.shutdownNow();router.clear();super.onDestroy();}
 }

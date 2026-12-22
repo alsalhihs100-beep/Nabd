@@ -106,7 +106,7 @@ final class Atlas extends View implements LocationListener{
  void query(int i){
   String raw=ids[i],radio=i==0?"LTE":"NR";int token=serial;
   if(raw.isEmpty())return;
-  LinearLayout b=m.column();b.setPadding(m.d(16),0,m.d(16),0);b.setBackgroundColor(0xff142038);
+  LinearLayout b=m.column();b.setPadding(m.d(16),0,m.d(16),0);b.setBackgroundColor(0xfffaf2ea);
   m.mid(b,"إرسال هوية الخلية فقط مع مفتاحك إلى OpenCellID. النتيجة تقديرية. تحقّق من صيغة الأرقام.",13,m.white);
   EditText net=input(b,"MCC/MNC",mcc+"/"+mnc),area=input(b,"TAC",areas[i]);
   CheckBox hex=new CheckBox(m);hex.setText("TAC بنظام 16");hex.setTextColor(m.white);b.addView(hex);

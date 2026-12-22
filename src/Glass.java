@@ -23,15 +23,15 @@ final class Glass extends Drawable{
   float x=b.left,y=b.top,w=b.width(),h=b.height();if(w<1||h<1)return;
   rect.set(b);rect.inset(dp*.55f,dp*.55f);
   int[] colors;
-  if(kind==SKY)colors=new int[]{0xff0c1330,0xff180c37,0xff040d28};
-  else if(kind==CTA)colors=new int[]{0xff91edff,0xff72d8ff,0xff88baff};
-  else if(kind==CHOICE)colors=new int[]{0xfff0faff,0xff000000|col,0xff000000|col};
-  else if(kind==NAV)colors=new int[]{0xff232750,0xff121637,0xff1d1748};
-  else if(kind==KEY)colors=new int[]{0x32ffffff,0x1bddeaff,0x151d2651};
-  else colors=new int[]{0xff1b2b49,0xff15203a,0xff101b33};
+  if(kind==SKY)colors=new int[]{0xfffffbf6,0xfff3e5d9,0xffe6cdbb};
+  else if(kind==CTA)colors=new int[]{0xffa2400a,0xff903410,0xff6a260c};
+  else if(kind==CHOICE)colors=new int[]{0xff9b410e,0xff000000|col,0xff642407};
+  else if(kind==NAV)colors=new int[]{0xfffffbf6,0xfff7eee6,0xffead4c2};
+  else if(kind==KEY)colors=new int[]{0xffffffff,0xfffcf6ef,0xffecd9c9};
+  else colors=new int[]{0xfffffdfb,0xfffef7f1,0xfff4e5d8};
   body=new LinearGradient(x,y,x+w*.63f,y+h,colors,null,Shader.TileMode.CLAMP);
-  shine=new RadialGradient(x+w*.07f,y-h*.18f,Math.max(w*.85f,h),new int[]{(col==0?0x20ffffff:0x48000000|col),0x00ffffff},null,Shader.TileMode.CLAMP);
-  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0x49ffffff,0x32e2edff,0x16b2cdff,0x55f5edff},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
+  shine=new RadialGradient(x+w*.07f,y-h*.18f,Math.max(w*.85f,h),new int[]{(col==0?0x20ffffff:0x10000000|col),0x00ffffff},null,Shader.TileMode.CLAMP);
+  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0xffffffff,0xffc89f80,0xfffffff8,0xffae8467},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
  }
  void glow(Canvas c,float x,float y,float radius,int color){
   p.setShader(new RadialGradient(x,y,radius,color,color&0xffffff,Shader.TileMode.CLAMP));c.drawCircle(x,y,radius,p);
@@ -41,13 +41,13 @@ final class Glass extends Drawable{
   p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);p.setAlpha(opacity);p.setShader(body);
   if(kind==SKY){
    Rect b=getBounds();float w=b.width(),h=b.height();c.save();c.translate(b.left,b.top);c.drawRect(0,0,w,h,p);
-   glow(c,w*.46f,h*.26f,Math.max(1,w*.69f),0x554343a0);
+   glow(c,w*.46f,h*.26f,Math.max(1,w*.69f),0x8affffff);
    c.restore();return;
   }
   c.drawRoundRect(rect,r,r,p);
   if(kind==PANE||kind==NAV){p.setShader(shine);c.drawRoundRect(rect,r,r,p);}
   p.setShader(null);
-  if(pressed){p.setColor(0x38ffffff);c.drawRoundRect(rect,r,r,p);}
+  if(pressed){p.setColor(0x267b3d11);c.drawRoundRect(rect,r,r,p);}
   p.setColor(0xffffffff);p.setAlpha(opacity);p.setShader(stroke);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp*.9f);c.drawRoundRect(rect,r,r,p);
  }
  public void setAlpha(int a){opacity=a;invalidateSelf();}
