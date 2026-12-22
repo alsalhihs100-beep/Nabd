@@ -39,7 +39,11 @@ class Directory{
    HttpURLConnection h=null;
    try{
     InputStream in;
-    if(file==null&&key==null)in=m.getAssets().open("420.csv.gz");else if(file==null){
+    if(file==null&&key==null){
+     // AAPT can transparently unpack gzip assets during packaging.
+     try{in=m.getAssets().open("420.csv");}
+     catch(java.io.FileNotFoundException missing){in=m.getAssets().open("420.csv.gz");}
+    }else if(file==null){
      h=(HttpURLConnection)new URL("https://opencellid.org/ocid/downloads?type=mcc&file=420.csv.gz&token="+URLEncoder.encode(key,"UTF-8")).openConnection();
      h.setInstanceFollowRedirects(false);h.setConnectTimeout(12000);h.setReadTimeout(45000);
      if(h.getResponseCode()!=200)throw new IOException();in=h.getInputStream();
