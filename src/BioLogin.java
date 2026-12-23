@@ -42,8 +42,8 @@ final class BioLogin {
   gen.init(b.build());return gen.generateKey();
  }
  void prompt(String password){
-  if(running()||m.dead||!m.foreground||(!enroll&&m.busy))return;
   boolean enroll=password!=null;
+  if(running()||m.dead||!m.foreground||(!enroll&&m.busy))return;
   if(enroll==saved())return;
   CancellationSignal token=new CancellationSignal();
   pending=token;m.bioRefresh();
