@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   13.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   14.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -155,7 +155,7 @@ public class Main extends Activity{
   nav.setVisibility(!show&&visible&&opened==null?0:8);
  }
  void homeMenu(){
-  new AlertDialog.Builder(this).setTitle("نبض").setItems(new String[]{"الشبكة والترددات","الإشارة والسجل","السرعة","الموقع","الأدوات","تحديث"},(d,i)->{
+  amber.choose=i->{
    if(writing)return;
    switch(i){
     case 0:openRadio();break;
@@ -165,9 +165,11 @@ public class Main extends Activity{
     case 4:go(3);break;
     case 5:if(paused)toggle();else poll();break;
    }
-  }).show();
+  };
+  amber.menu(true);
  }
  void go(int index){
+  if(amber.menuVisible)amber.menu(false);
   if(speed.screen.getVisibility()==0)speed.hide();
   if(opened!=null)opened.dismiss();
   page=index;if(index==0)expand(false);else nav.setVisibility(0);
@@ -176,7 +178,7 @@ public class Main extends Activity{
   if(index==1)renderStats();if(index==2){atlas.mount(false);atlas.start(true);}else atlas.stop();
   pages[index].setAlpha(.38f);pages[index].animate().alpha(1).setDuration(180).start();scroll.scrollTo(0,0);
  }
- public void onBackPressed(){if(speed.screen.getVisibility()==0){go(0);return;}if(opened!=null){opened.dismiss();return;}if(visible&&(page!=0||expanded))go(0);else super.onBackPressed();}
+ public void onBackPressed(){if(amber.menuVisible){amber.menu(false);return;}if(speed.screen.getVisibility()==0){go(0);return;}if(opened!=null){opened.dismiss();return;}if(visible&&(page!=0||expanded))go(0);else super.onBackPressed();}
  void lock(boolean b){busy=b;enter.setEnabled(!b);guest.setEnabled(!b);pw.setEnabled(!b);reveal.setEnabled(!b);bioRefresh();}
  void stop(){timer.removeCallbacksAndMessages(null);}
  void dashboard(){
@@ -189,7 +191,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   13.0");
+  front(false);amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   14.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;

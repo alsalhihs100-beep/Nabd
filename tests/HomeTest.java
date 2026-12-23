@@ -47,6 +47,13 @@ public class HomeTest {
   Bitmap b=Bitmap.createBitmap(692,1388,Bitmap.Config.ARGB_8888);shell.draw(new Canvas(b));
   File out=new File("build/preview/home.png");out.getParentFile().mkdirs();
   try(FileOutputStream stream=new FileOutputStream(out)){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  h.getChildAt(0).performClick();org.junit.Assert.assertTrue(h.menuVisible);
+  shell.measure(View.MeasureSpec.makeMeasureSpec(692,1073741824),View.MeasureSpec.makeMeasureSpec(1388,1073741824));
+  shell.layout(0,0,692,1388);
+  shell.draw(new Canvas(b));
+  try(FileOutputStream stream=new FileOutputStream("build/preview/menu.png")){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  a.onBackPressed();org.junit.Assert.assertFalse(h.menuVisible);
+  org.junit.Assert.assertEquals("B8 + n78",h.combo());
   h.clear();org.junit.Assert.assertFalse(h.ready());
   a.clearScreen("…");org.junit.Assert.assertNull(h.sample);
  }

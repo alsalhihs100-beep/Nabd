@@ -26,8 +26,8 @@ final class AmberHome extends FrameLayout {
   super(context);this.host=host;setWillNotDraw(false);setLayoutDirection(LAYOUT_DIRECTION_LTR);
   hit("الإعدادات",8,5,72,51,host::menu);
   details=hit("تفاصيل الإشارة",6,65,388,269,host::details);
-  hit("مسح",8,345,94,55,this::clear);
-  hit("كل النطاقات",298,345,94,55,host::menu);
+  hit("مسح",20,370,79,86,this::clear);
+
   for(int i=0;i<6;i++){
    final int k=i;
    buttons[i]=hit(code(i),21+i%3*122,468+i/3*87,114,82,()->toggle(k));
@@ -52,7 +52,7 @@ final class AmberHome extends FrameLayout {
     default:cancelDrag();return true;
    }
   });
-  clear();
+  clear();installMenu();
  }
  void cancelDrag(){drag=false;progress=0;requestDisallowInterceptTouchEvent(false);invalidate();}
  View hit(String name,int x,int y,int w,int h,Runnable act){
@@ -137,13 +137,65 @@ final class AmberHome extends FrameLayout {
   text(c,Readout.field(sample,1,i),93,119,23,128,black,italic);
   c.restore();
  }
+ boolean menuVisible;
+ int overlayStart;
+ final String[] items={"الشبكة والترددات","الإشارة والسجل","السرعة","الموقع","الأدوات","تحديث"};
+ java.util.function.IntConsumer choose;
+ void installMenu(){
+  overlayStart=getChildCount();
+  hit("إغلاق القائمة",0,0,400,740,()->menu(false));
+  hit("إغلاق",24,83,64,56,()->menu(false));
+  for(int i=0;i<items.length;i++){
+   final int id=i;
+   hit(items[i],i%2==0?206:38,150+i/2*103,156,94,()->{
+    menu(false);if(choose!=null)choose.accept(id);
+   });
+  }
+  menu(false);
+ }
+ void menu(boolean open){
+  cancelDrag();menuVisible=open;
+  for(int i=0;i<getChildCount();i++)getChildAt(i).setVisibility((i>=overlayStart)==open?VISIBLE:GONE);
+  invalidate();
+ }
+ void icon(Canvas c,int id,float x,float y){
+  c.save();c.translate(x,y);
+  fill(0xffffaa17);c.drawCircle(0,0,18,pen);
+  fill(black);pen.setStrokeWidth(2.3f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStyle(Paint.Style.STROKE);
+  switch(id){
+   case 0:for(int i=0;i<4;i++)c.drawLine(-8+i*5,7,-8+i*5,3-i*4,pen);break;
+   case 1:c.drawLines(new float[]{-11,0,-5,0,-5,0,-2,-8,-2,-8,2,8,2,8,5,0,5,0,11,0},pen);break;
+   case 2:c.drawArc(-10,-7,10,13,180,180,false,pen);c.drawLine(0,3,5,-2,pen);c.drawLine(-8,7,8,7,pen);break;
+   case 3:Path pin=new Path();pin.moveTo(0,10);pin.cubicTo(-19,-15,19,-15,0,10);c.drawPath(pin,pen);c.drawCircle(0,-3,2,pen);break;
+   case 4:for(int i=-1;i<=1;i++){c.drawLine(-9,i*6,9,i*6,pen);c.drawCircle(i==0?4:-4,i*6,2,pen);}break;
+   default:c.drawArc(-8,-8,8,8,-45,300,false,pen);c.drawLine(6,-6,6,-11,pen);c.drawLine(6,-6,1,-6,pen);
+  }
+  c.restore();
+ }
+ void drawMenu(Canvas c){
+  c.drawColor(0x850f0905);
+  fill(0x55000000);rect(c,17,80,366,400,30);
+  grad(75,395,0xfffffcf9,0xffe6ddd5,0xfff9f5f1);rect(c,18,75,364,395,28);
+  key(c,36,94,41,35,13,false);
+  label(c,"×",56,110,23,36);
+  label(c,"نبض",318,108,27,76);
+  fill(0xffff8500);rect(c,297,129,44,3,2);
+  for(int i=0;i<items.length;i++){
+   int x=i%2==0?206:38,y=150+i/2*103;
+   key(c,x,y,156,89,19,false);
+   icon(c,i,x+78,y+28);label(c,items[i],x+78,y+64,16,142);
+  }
+ }
  void display(Canvas c,String s){
-  grad(398,59,0xff0f0c0a,0xff30231a,0xff15100d);rect(c,23,398,354,59,18);
-  if(s.isEmpty()){text(c,active?"اختر الترددات":"قراءة فقط",200,427,19,300,0xffffbf48,Typeface.DEFAULT_BOLD);return;}
-  text(c,s,200,427,34,314,0xffffc018,Typeface.create("monospace",Typeface.BOLD));
-  fill(0xcf21150e);pen.setStrokeWidth(1.15f);
-  for(int i=51;i<350;i+=4)c.drawLine(i,406,i,448,pen);
-  for(int i=406;i<=448;i+=4)c.drawLine(51,i,350,i,pen);
+  key(c,24,377,66,70,17,false);label(c,"مسح",57,412,16,56);
+  grad(375,76,0xff0f0c0a,0xff30231a,0xff15100d);rect(c,100,375,277,76,18);
+  if(s.isEmpty()){text(c,active?"اختر الترددات":"قراءة فقط",238,413,19,249,0xffffbf48,Typeface.DEFAULT_BOLD);return;}
+  text(c,s,238,413,31,250,0xffffc018,Typeface.create("monospace",Typeface.BOLD));
+  if(s.length()<14){
+   fill(0xcf21150e);pen.setStrokeWidth(1.1f);
+   for(int i=114;i<364;i+=4)c.drawLine(i,393,i,433,pen);
+   for(int i=393;i<=433;i+=4)c.drawLine(114,i,364,i,pen);
+  }
  }
  @Override protected void onDraw(Canvas c){
   super.onDraw(c);c.save();c.scale(getWidth()/400f,getHeight()/740f);
@@ -170,8 +222,6 @@ final class AmberHome extends FrameLayout {
    grad(y-5,10,Color.WHITE,0xff746d67,0xffeee7dc);c.drawCircle(x,y,4,pen);
    fill(0xff675f56);c.drawLine(x-2,y,x+2,y,pen);c.drawLine(x,y-2,x,y+2,pen);
   }
-  key(c,24,359,69,27,13,false);label(c,"مسح",58,373,14,59);
-  label(c,"الدمج الجديد",200,373,21,184);label(c,"المزيد",345,373,15,72);
   display(c,combo());
   for(int i=0;i<6;i++){
    int x=23+i%3*122,y=470+i/3*87;
@@ -187,6 +237,7 @@ final class AmberHome extends FrameLayout {
   float x=312-282*progress;
   key(c,x,659,57,49,16,ready());fill(ready()?0xffb15500:0xff99938d);pen.setStrokeWidth(2);
   for(int j=0;j<6;j++)c.drawLine(x+11,670+j*5,x+46,670+j*5,pen);
+  if(menuVisible)drawMenu(c);
   c.restore();
  }
 }
