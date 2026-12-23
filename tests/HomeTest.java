@@ -18,23 +18,39 @@ public class HomeTest {
    slider.dispatchTouchEvent(e);e.recycle();
   }
  }
- @Test public void gesture(){
+ Sample reading(String op,String b,String n)throws Exception{
+  return new Sample(new JSONObject().put("rmcc","420").put("rmnc",op).put("network_type",n.isEmpty()?"LTE":"ENDC").put("wan_active_band",b).put("nr5g_action_band",n));
+ }
+ @Test public void networks()throws Exception{
+  Observed o=new Observed();
+  o.accept(reading("01","B8","n78"));o.accept(reading("1","B3",""));
+  org.junit.Assert.assertEquals("[B3]",o.live.toString());
+  org.junit.Assert.assertEquals(3,o.seen.size());
+  o.accept(reading("04","B1",""));
+  org.junit.Assert.assertEquals("[B1]",o.seen.toString());
+  o.accept(reading("","B3",""));o.accept(reading("","B8",""));
+  org.junit.Assert.assertEquals("[B8]",o.seen.toString());
+ }
+ @Test public void gesture()throws Exception{
   Plan[] calls={null};
   AmberHome h=new AmberHome(RuntimeEnvironment.getApplication(),new AmberHome.Host(){
    public void menu(){}public void details(){}
    public void apply(Plan p){calls[0]=p;}
   });
-  h.layout(0,0,400,740);h.update(null,"",true);
-  h.toggle(2);h.toggle(5);swipe(h.slide,.5f);org.junit.Assert.assertNull(calls[0]);
+  h.layout(0,0,400,740);h.update(reading("01","B8","n78"),"",true);
+  h.toggle(0);h.toggle(1);swipe(h.slide,.5f);org.junit.Assert.assertNull(calls[0]);
   swipe(h.slide,.06f);org.junit.Assert.assertNotNull(calls[0]);
   org.junit.Assert.assertEquals("LTE_AND_5G",calls[0].want[0]);
-  h.toggle(2);swipe(h.slide,.06f);org.junit.Assert.assertEquals("Only_5G",calls[0].want[0]);
+  h.toggle(0);swipe(h.slide,.06f);org.junit.Assert.assertEquals("Only_5G",calls[0].want[0]);
  }
  @Test public void portrait() throws Exception{
   Main a=Robolectric.buildActivity(Main.class).setup().get();
   AmberHome h=a.amber;
   a.visible=a.active=true;a.loginPage.setVisibility(8);a.go(0);
   JSONObject j=new JSONObject().put("network_type","ENDC").put("wan_active_band","B3").put("nr5g_action_band","n78").put("Z5g_rsrp","-113").put("lte_rsrp","-96");
+  a.render(reading("01","B1","n28"));
+  a.render(reading("01","B8","n41"));
+  j.put("rmcc","420").put("rmnc","01");
   a.render(new Sample(j));
   h.buttons[2].performClick();h.buttons[5].performClick();
   org.junit.Assert.assertEquals("B8 + n78",h.combo());
@@ -54,6 +70,11 @@ public class HomeTest {
   try(FileOutputStream stream=new FileOutputStream("build/preview/menu.png")){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
   a.onBackPressed();org.junit.Assert.assertFalse(h.menuVisible);
   org.junit.Assert.assertEquals("B8 + n78",h.combo());
+  org.junit.Assert.assertEquals("B3 + n78",h.liveText());
+  h.getChildAt(2).performClick();org.junit.Assert.assertEquals("",h.liveText());
+  h.update(new Sample(j),"",true);org.junit.Assert.assertEquals("B3 + n78",h.liveText());
+  h.update(reading("04","B8",""),"",true);
+  org.junit.Assert.assertEquals(1,h.options.size());
   h.clear();org.junit.Assert.assertFalse(h.ready());
   a.clearScreen("…");org.junit.Assert.assertNull(h.sample);
  }

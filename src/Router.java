@@ -95,6 +95,7 @@ class Router {
   }
   if(n.gen.contains("5G")&&(Network.get(data,"nr5g_action_channel").isEmpty()||!Network.signal(Network.get(data,"Z5g_rsrp"))))
    data=combine(data,part("network_type,nr5g_action_band,nr5g_action_channel,Z5g_rsrp,Z5g_SINR,nr5g_pci"));
+  if(Observed.operator(data).isEmpty())data=combine(data,part("network_type,rmcc,rmnc"));
   return data;
  }
  JSONObject settings(String keys)throws Exception{return exchange(new URL(base+"goform/goform_get_cmd_process?isTest=false&multi_data=1&cmd="+keys),null);}

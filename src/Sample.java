@@ -3,6 +3,7 @@ import java.util.*;
 import org.json.JSONObject;
 final class Sample {
  final long time=System.currentTimeMillis();
+ final String operator;
  final String mode,note,raw,gen,configured,legacyBand;final boolean inferred;
  final double[] db=new double[2];
  final String[] band=new String[2],freq=new String[2],ch=new String[2],pci=new String[2],snr=new String[2];
@@ -16,6 +17,7 @@ final class Sample {
  static String num(double n){return Double.isNaN(n)?"—":java.math.BigDecimal.valueOf(n).setScale(1,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
  static String unit(String s,String u){return s.matches("-?[0-9]+(\\.[0-9]+)?")?s+" "+u:s;}
  Sample(JSONObject j){
+  operator=Observed.operator(j);
   diagnostic=Carrier.report(j);
   Network n=new Network(j);gen=n.gen;inferred=n.inferred;configured=Bands.norm(0,val(j,"net_select"));legacyBand=n.band;raw=val(j,"network_type");
   present[0]=n.gen.contains("4G");present[1]=n.gen.contains("5G");

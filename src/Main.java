@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   14.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   15.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -191,7 +191,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   14.0");
+  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   15.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -348,7 +348,9 @@ public class Main extends Activity{
   heroMessage(msg,"");historic=null;plot.selected=-1;lead.setText("");timeline.setVisibility(8);legacy.setVisibility(8);mode.setText(msg);note.setVisibility(8);duo.setVisibility(8);last=null;plotLabel.setText(samples.isEmpty()?"RSRP   •   dBm":"سجل سابق");
  }
  void render(Sample s){
+  String priorOperator=amber.observed.operator;
   amber.paused=paused;amber.update(s,"",active);
+  if(opened!=null&&!priorOperator.equals(s.operator)){opened.dismiss();toast("تغيّرت الشبكة");}
   String change=Survey.change(last,s);
   if(alerts&&!change.isEmpty()&&foreground)toast(change);
   if(last==null||!last.mode.equals(s.mode)||!java.util.Arrays.equals(last.band,s.band)){
@@ -514,8 +516,7 @@ public class Main extends Activity{
    java.util.LinkedHashMap<TextView,Integer> map=l?lc:nc;map.clear();
    java.util.TreeSet<Integer> set=l?lte:nr;
    java.util.LinkedHashSet<Integer> choices=new java.util.LinkedHashSet<>();
-   for(int x:l?new int[]{1,3,8,7,28,40,41,5,2,4,12,17,20,25,26,30,32,34,38,39,42,46,48}:new int[]{28,41,78,1,79})choices.add(x);
-   choices.addAll(Bands.numbers(k,l?state.lte:index==5?state.sa:state.nsa));
+   choices.addAll(amber.observed.values(l));
    LinearLayout h=line(parent,0);boolean expanded=l?expandedL:expandedN;
    int cols=3;
    if(choices.size()>cols)small(h,expanded?"أقل":"المزيد",mint,v->{if(l)expandedL=!expandedL;else expandedN=!expandedN;grid(k);refresh();});
@@ -601,6 +602,7 @@ public class Main extends Activity{
   }
   void confirm(Plan p,boolean revert){confirm(p,revert,false);}
   void confirm(Plan p,boolean revert,boolean quick){
+   String selectedOperator=amber.observed.operator;
    String issue=p.reason(state);if(!issue.isEmpty()){toast(issue);return;}
    if(p.matches(state)){toast("الإعداد مطابق");return;}
    String description=Bands.label(0,p.want[0]);
@@ -612,6 +614,7 @@ public class Main extends Activity{
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(description+"\n\nقد ينقطع الإنترنت. ابقَ متصلًا بواي فاي الراوتر.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
     if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;
+    if(!selectedOperator.equals(amber.observed.operator)){toast("تغيّرت الشبكة");return;}
     if(!quick)dismiss();amber.clear();amber.reading=true;writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
     Router r=router;int id=epoch;
     pool.execute(()->{

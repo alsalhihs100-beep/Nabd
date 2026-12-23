@@ -12,7 +12,11 @@ final class AmberHome extends FrameLayout {
  final Host host;
  final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
  final TreeSet<Integer> lte=new TreeSet<>(),nr=new TreeSet<>();
- static final int[] bands={1,3,8,28,41,78};
+ final Observed observed=new Observed();
+ final java.util.ArrayList<String> options=new java.util.ArrayList<>();
+ boolean cleared;
+ int offset;
+ View next;
  static final int black=0xff17120f, amber=0xffff9a00;
  final View[] buttons=new View[6];
  final View slide,details;
@@ -30,7 +34,7 @@ final class AmberHome extends FrameLayout {
 
   for(int i=0;i<6;i++){
    final int k=i;
-   buttons[i]=hit(code(i),21+i%3*122,468+i/3*87,114,82,()->toggle(k));
+   buttons[i]=hit(code(i),21+i%3*122,477+i/3*81,114,78,()->toggle(k));
   }
   slide=hit("اسحب للتطبيق",20,649,360,74,this::submit);
   slide.setOnTouchListener((v,e)->{
@@ -52,6 +56,7 @@ final class AmberHome extends FrameLayout {
     default:cancelDrag();return true;
    }
   });
+  next=hit("النطاقات التالية",300,451,90,30,()->{offset=(offset+6>=options.size()?0:offset+6);refresh();});
   clear();installMenu();
  }
  void cancelDrag(){drag=false;progress=0;requestDisallowInterceptTouchEvent(false);invalidate();}
@@ -67,31 +72,46 @@ final class AmberHome extends FrameLayout {
    v.layout(Math.round(a.left*sx),Math.round(a.top*sy),Math.round(a.right*sx),Math.round(a.bottom*sy));
   }
  }
- String code(int i){return (i<3?"B":"n")+bands[i];}
- boolean selected(int i){return (i<3?lte:nr).contains(bands[i]);}
+ String code(int i){return i+offset<options.size()?options.get(i+offset):"";}
+ int number(int i){return Integer.parseInt(code(i).substring(1));}
+ boolean selected(int i){return !code(i).isEmpty()&&(code(i).startsWith("B")?lte:nr).contains(number(i));}
+ String liveText(){return cleared?"":String.join(" + ",observed.live);}
  void update(Sample s,String msg,boolean logged){
-  sample=s;message=msg;active=logged;
+  sample=s;message=msg;active=logged;cleared=false;
+  if(observed.accept(s)||!logged){lte.clear();nr.clear();}
+  options.clear();
+  for(boolean l:new boolean[]{true,false}){
+   TreeSet<Integer> allowed=observed.values(l);
+   (l?lte:nr).retainAll(allowed);
+   for(int n:allowed)options.add((l?"B":"n")+n);
+  }
+  if(offset>=options.size())offset=0;
   String desc=s==null?msg:s.mode;
   if(s!=null)for(int i=0;i<2;i++)if(s.present[i])desc+=" "+Readout.field(s,0,i)+" "+Readout.field(s,2,i)+" "+Readout.field(s,1,i);
   details.setContentDescription(desc);refresh();
  }
  void clear(){lte.clear();nr.clear();refresh();}
  void toggle(int i){
-  if(!active||reading)return;
-  TreeSet<Integer> set=i<3?lte:nr;
-  if(!set.remove(bands[i]))set.add(bands[i]);
+  if(!active||reading||code(i).isEmpty())return;
+  TreeSet<Integer> set=code(i).startsWith("B")?lte:nr;
+  if(!set.remove(number(i)))set.add(number(i));
   refresh();
  }
  String combo(){
   StringBuilder s=new StringBuilder();
-  for(int i=0;i<6;i++)if(selected(i)){if(s.length()>0)s.append(" + ");s.append(code(i));}
+  for(int n:lte){if(s.length()>0)s.append(" + ");s.append("B").append(n);}
+  for(int n:nr){if(s.length()>0)s.append(" + ");s.append("n").append(n);}
   return s.toString();
  }
- boolean ready(){return active&&!reading&&(!lte.isEmpty()||!nr.isEmpty());}
+ boolean ready(){return active&&sample!=null&&!reading&&(!lte.isEmpty()||!nr.isEmpty());}
  void refresh(){
-  for(int i=0;i<6;i++){buttons[i].setSelected(selected(i));buttons[i].setEnabled(active&&!reading);}
-  slide.setEnabled(ready());slide.setContentDescription("تطبيق "+combo());
-  if(!ready())cancelDrag();invalidate();
+  next.setVisibility(!menuVisible&&options.size()>6?VISIBLE:GONE);
+  for(int i=0;i<6;i++){buttons[i].setVisibility(!menuVisible&&!code(i).isEmpty()?VISIBLE:GONE);buttons[i].setSelected(selected(i));buttons[i].setContentDescription(code(i));buttons[i].setEnabled(active&&!reading&&!code(i).isEmpty());
+   int count=Math.min(3,options.size()-offset-i/3*3);
+   int width=366/Math.max(1,count),x=17+i%3*width,y=477+i/3*81+(options.size()-offset<=3?38:0);
+   buttons[i].setTag(new Rect(x,y,x+width,y+78));}
+  requestLayout();slide.setEnabled(ready());slide.setContentDescription("تطبيق "+combo());
+  if(!ready()&&drag)cancelDrag();invalidate();
  }
  void submit(){if(ready())host.apply(Plan.choice(nr.isEmpty()?3:lte.isEmpty()?5:4,lte,nr));}
  void fill(int c){pen.reset();pen.setAntiAlias(true);pen.setColor(c);}
@@ -116,26 +136,19 @@ final class AmberHome extends FrameLayout {
   rect(c,x,y,w,h,r);
   fill(0xcaffffff);pen.setStrokeWidth(1.6f);pen.setStyle(Paint.Style.STROKE);rect(c,x+1,y+1,w-2,h-2,r);
  }
- void lens(Canvas c,int i,float x,float y){
-  c.save();c.translate(x,y);
-  Path a=new Path();a.moveTo(49,21);a.lineTo(207,1);a.quadTo(218,0,214,12);
-  a.lineTo(169,138);a.quadTo(167,146,155,147);a.lineTo(9,166);
-  a.quadTo(-3,167,1,154);a.lineTo(39,31);a.quadTo(42,22,49,21);
-  for(int j=1;j<=9;j++){
-   fill(0x0fff8100);c.save();c.translate(0,5+j);c.drawPath(a,pen);c.restore();
-  }
-  fill(0x35bb5500);c.translate(0,6);c.drawPath(a,pen);c.translate(0,-6);
-  fill(Color.WHITE);pen.setShader(new LinearGradient(23,0,139,160,new int[]{0xfafff3d6,0xcfffc377,0xcaff9900,0xeaffb32c,0xffffe4a1},null,Shader.TileMode.CLAMP));
-  c.drawPath(a,pen);fill(0xffff8700);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2.5f);c.drawPath(a,pen);
-  c.save();c.scale(.966f,.958f,108,82);pen.setColor(0xbfffffff);pen.setStrokeWidth(1.4f);c.drawPath(a,pen);c.restore();
-  c.save();c.clipPath(a);
-  fill(Color.WHITE);pen.setShader(new LinearGradient(25,44,38,79,0x7fffffff,0x00ffffff,Shader.TileMode.CLAMP));
-  c.drawRect(0,0,220,160,pen);c.restore();
-  String band=Readout.field(sample,0,i);
-  text(c,band.equals("—")||band.equals("غير متاح")?(i==0?"4G":"5G"):band,118,56,46,121,black,italic);
-  text(c,Readout.field(sample,2,i),106,93,18,132,black,italic);
-  text(c,Readout.field(sample,1,i),93,119,23,128,black,italic);
-  c.restore();
+ void generation(Canvas c,int i,float x){
+  boolean on=sample!=null&&sample.present[i]&&!sample.inferred&&!paused;
+  int tone=on?black:0xffa79d93;
+  String title=i==0?"4G":"5G";
+  fill(on?0x33e57808:0x22857e74);pen.setTypeface(italic);pen.setTextAlign(Paint.Align.CENTER);pen.setTextSize(86);
+  c.drawText(title,x,191,pen);
+  if(on)grad(117,74,0xffffc343,0xffff9200,0xffc75200);else fill(tone);
+  pen.setTypeface(italic);pen.setTextAlign(Paint.Align.CENTER);pen.setTextSize(86);c.drawText(title,x,187,pen);
+  String f=on?Readout.field(sample,2,i):"";
+  String signal=on?Readout.field(sample,1,i):"";
+  if(!f.equals("—"))text(c,f,x,230,20,168,tone,Typeface.DEFAULT_BOLD);
+  if(!signal.equals("—"))text(c,signal,x,267,21,165,tone,Typeface.DEFAULT_BOLD);
+  if(on&&f.equals("—")&&signal.equals("—"))label(c,"بلا قياسات",x,240,14,158);
  }
  boolean menuVisible;
  int overlayStart;
@@ -156,7 +169,7 @@ final class AmberHome extends FrameLayout {
  void menu(boolean open){
   cancelDrag();menuVisible=open;
   for(int i=0;i<getChildCount();i++)getChildAt(i).setVisibility((i>=overlayStart)==open?VISIBLE:GONE);
-  invalidate();
+  refresh();
  }
  void icon(Canvas c,int id,float x,float y){
   c.save();c.translate(x,y);
@@ -189,7 +202,8 @@ final class AmberHome extends FrameLayout {
  void display(Canvas c,String s){
   key(c,24,377,66,70,17,false);label(c,"مسح",57,412,16,56);
   grad(375,76,0xff0f0c0a,0xff30231a,0xff15100d);rect(c,100,375,277,76,18);
-  if(s.isEmpty()){text(c,active?"اختر الترددات":"قراءة فقط",238,413,19,249,0xffffbf48,Typeface.DEFAULT_BOLD);return;}
+  if(cleared)return;
+  if(s.isEmpty()){text(c,"لا توجد قراءة مؤكدة",238,413,19,249,0xffffbf48,Typeface.DEFAULT_BOLD);return;}
   text(c,s,238,413,31,250,0xffffc018,Typeface.create("monospace",Typeface.BOLD));
   if(s.length()<14){
    fill(0xcf21150e);pen.setStrokeWidth(1.1f);
@@ -206,29 +220,29 @@ final class AmberHome extends FrameLayout {
   label(c,"MC801A",185,28,17,142);label(c,"نبض",319,25,30,80);
   fill(0xffff8000);pen.setStrokeWidth(3);pen.setStrokeCap(Paint.Cap.ROUND);
   c.drawLines(new float[]{353,29,361,29,361,29,366,17,366,17,374,34,374,34,379,25,379,25,387,25},pen);
-  label(c,sample==null?message:paused?"قراءة متوقفة":sample.inferred?"قراءة تقديرية":"الاتصال الحالي",200,78,19,316);
-  if(sample!=null){
-   boolean both=sample.present[0]&&sample.present[1];
-   label(c,both?"5G + 4G":sample.mode,200,111,32,340);
-   fill(0xffff8700);rect(c,178,134,44,4,2);
-   if(both){lens(c,0,26,138);lens(c,1,156,176);}
-   else if(sample.present[0]||sample.present[1])lens(c,sample.present[0]?0:1,93,157);
-   else label(c,sample.legacyBand,200,225,24,338);
-   if(!paused&&!sample.inferred&&(sample.present[0]||sample.present[1])){fill(0xff079c49);c.drawCircle(278,78,6,pen);}
-  }else label(c,"تحديث",200,215,19,260);
+  if(sample!=null&&(sample.present[0]||sample.present[1])){
+   generation(c,0,103);generation(c,1,297);
+   grad(115,165,0x00b89974,0xffc6b9ac,0x00b89974);rect(c,199,115,2,165,1);
+   String status=paused?"القراءة متوقفة":sample.inferred?"قراءة تقديرية":observed.name();
+   text(c,status,200,316,17,315,black,heavy);
+  }else label(c,sample==null?message:sample.mode,200,201,24,347);
   grad(350,390,0xfff7f3f0,0xffdad3ce,0xfffcfbfa,0xffe5dfd9);rect(c,7,349,386,387,24);
   fill(0x0c77665a);for(int j=365;j<720;j+=3)c.drawLine(15,j,385,j,pen);
   for(int x:new int[]{17,383})for(int y:new int[]{368,717}){
    grad(y-5,10,Color.WHITE,0xff746d67,0xffeee7dc);c.drawCircle(x,y,4,pen);
    fill(0xff675f56);c.drawLine(x-2,y,x+2,y,pen);c.drawLine(x,y-2,x,y+2,pen);
   }
-  display(c,combo());
-  for(int i=0;i<6;i++){
-   int x=23+i%3*122,y=470+i/3*87;
-   key(c,x,y,110,73,19,selected(i));
-   label(c,code(i),x+55,y+25,26,90);
-   String[] parts=Network.show(""+bands[i],i<3?"B":"n").split("   ·   ");
-   if(parts.length>1)text(c,parts[1],x+55,y+53,15,98,black,Typeface.DEFAULT);
+  display(c,liveText());
+  label(c,"النطاقات المرصودة",200,464,14,280);
+  if(options.isEmpty())label(c,"بانتظار قراءة الراوتر",200,548,18,330);
+  if(options.size()>6)label(c,"التالي",343,464,14,66);
+  for(int i=0;i<Math.min(6,options.size()-offset);i++){
+   Rect r=(Rect)buttons[i].getTag();int x=r.centerX(),y=r.top+4;
+   key(c,r.left+5,y,r.width()-10,68,18,selected(i));
+   label(c,code(i),x,y+24,25,95);
+   String[] parts=Network.show(""+number(i),code(i).substring(0,1)).split("   ·   ");
+   if(parts.length>1)text(c,parts[1],x,y+51,15,99,black,Typeface.DEFAULT);
+   if(observed.live.contains(code(i))&&!cleared){fill(0xff00774f);c.drawCircle(r.right-19,y+15,4,pen);}
   }
   grad(652,65,0xff948982,0xffebe6e2,0xfffdfaf8,0xffb6ada6);rect(c,23,653,354,64,32);
   text(c,reading?"جارٍ التحقق":!active?"قراءة فقط":"اسحب للتطبيق",187,684,20,190,ready()?black:0xff746a62,Typeface.DEFAULT_BOLD);
