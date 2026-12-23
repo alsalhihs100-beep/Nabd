@@ -13,12 +13,9 @@ final class AmberHome extends FrameLayout {
  final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
  final TreeSet<Integer> lte=new TreeSet<>(),nr=new TreeSet<>();
  final Observed observed=new Observed();
- final java.util.ArrayList<String> options=new java.util.ArrayList<>();
  boolean cleared;
- int offset;
- View next;
  static final int black=0xff17120f, amber=0xffff9a00;
- final View[] buttons=new View[6];
+ final View[] buttons=new View[4];
  final View slide,details;
  Sample sample;
  boolean active,reading,drag,paused;
@@ -32,9 +29,9 @@ final class AmberHome extends FrameLayout {
   details=hit("تفاصيل الإشارة",6,65,388,269,host::details);
   hit("مسح",20,370,79,86,()->{cleared=true;clear();});
 
-  for(int i=0;i<6;i++){
-   final int k=i;
-   buttons[i]=hit(code(i),21+i%3*122,477+i/3*81,114,78,()->toggle(k));
+  for(int i=0;i<4;i++){
+   final int g=i+2;
+   buttons[i]=hit("ترددات "+g+"G",20+i%2*182,462+i/2*89,177,84,()->openPicker(g));
   }
   slide=hit("اسحب للتطبيق",20,649,360,74,this::submit);
   slide.setOnTouchListener((v,e)->{
@@ -56,8 +53,7 @@ final class AmberHome extends FrameLayout {
     default:cancelDrag();return true;
    }
   });
-  next=hit("النطاقات التالية",300,451,90,30,()->{offset=(offset+6>=options.size()?0:offset+6);refresh();});
-  clear();installMenu();
+  clear();installMenu();installPicker();
  }
  void cancelDrag(){drag=false;progress=0;requestDisallowInterceptTouchEvent(false);invalidate();}
  View hit(String name,int x,int y,int w,int h,Runnable act){
@@ -72,48 +68,125 @@ final class AmberHome extends FrameLayout {
    v.layout(Math.round(a.left*sx),Math.round(a.top*sy),Math.round(a.right*sx),Math.round(a.bottom*sy));
   }
  }
- String code(int i){return i+offset<options.size()?options.get(i+offset):"";}
- int number(int i){return Integer.parseInt(code(i).substring(1));}
- boolean selected(int i){return !code(i).isEmpty()&&(code(i).startsWith("B")?lte:nr).contains(number(i));}
+ // Saudi mobile spectrum reference, separate from serving cell telemetry.
+ static final int[][] catalog={{8,3},{1},{28,20,8,3,1,40,41,38},{28,20,8,3,1,40,41,78,77}};
+ final TreeSet<Integer> draft=new TreeSet<>();
+ final java.util.ArrayList<Integer> list=new java.util.ArrayList<>();
+ int picker,legacy,pickStart,firstKey;
+ final View[] picks=new View[12];
+ View accept,advance;
+ String badge(int g){
+  if(g<4)return legacy==g?"تلقائي":"";
+  java.util.ArrayList<String> codes=new java.util.ArrayList<>();
+  for(int n:g==4?lte:nr)codes.add((g==4?"B":"n")+n);
+  return String.join(" + ",codes);
+ }
+ void installPicker(){
+  pickStart=getChildCount();
+  hit("إلغاء",0,0,400,740,()->openPicker(0));
+  hit("إغلاق",25,115,56,55,()->openPicker(0));
+  advance=hit("التالي",280,164,96,45,()->{firstKey=firstKey+12>=list.size()?0:firstKey+12;syncPicker();});
+  for(int i=0;i<12;i++){
+   final int j=i;
+   picks[i]=hit("",34+i%3*112,213+i/3*72,108,68,()->{
+    if(picker<4||firstKey+j>=list.size()||!active)return;
+    int n=list.get(firstKey+j);
+    if(!draft.remove(n))draft.add(n);
+    syncPicker();
+   });
+  }
+  accept=hit("حفظ الاختيار",38,533,324,63,this::savePicker);
+  openPicker(0);
+ }
+ void openPicker(int g){
+  cancelDrag();picker=g;firstKey=0;draft.clear();list.clear();
+  if(g==0){menu(false);return;}
+  for(int n:catalog[g-2])list.add(n);
+  if(g>=4){
+   for(int n:observed.values(g==4))if(!list.contains(n))list.add(n);
+   draft.addAll(g==4?lte:nr);
+  }
+  for(int i=0;i<getChildCount();i++)getChildAt(i).setVisibility(i>=pickStart?VISIBLE:GONE);
+  syncPicker();
+ }
+ String bandName(int n){return (picker==5?"n":"B")+n;}
+ String frequency(int n){
+  String[] parts=Network.show(""+n,picker==5?"n":"B").split("   ·   ");
+  return parts.length==2?parts[1]:"";
+ }
+ void syncPicker(){
+  advance.setVisibility(list.size()>12?VISIBLE:GONE);
+  for(int i=0;i<12;i++){
+   View v=picks[i];int k=i+firstKey;
+   v.setVisibility(k<list.size()?VISIBLE:GONE);
+   if(k>=list.size())continue;
+   int n=list.get(k);
+   v.setEnabled(active&&picker>=4);v.setSelected(draft.contains(n));
+   v.setContentDescription(bandName(n)+" "+frequency(n));
+  }
+  accept.setContentDescription(!active?"إغلاق":picker<4?"اختيار الجيل فقط":"حفظ الاختيار");
+  invalidate();
+ }
+ void savePicker(){
+  if(active&&!reading){
+   if(picker<4){lte.clear();nr.clear();legacy=picker;}
+   else{
+    legacy=0;TreeSet<Integer> target=picker==4?lte:nr;
+    target.clear();target.addAll(draft);
+   }
+  }
+  openPicker(0);
+ }
+ void drawPicker(Canvas c){
+  c.drawColor(0x900f0905);
+  grad(100,519,0xfffffdfa,0xffe7dfd7,0xfffaf7f4);rect(c,18,100,364,519,28);
+  key(c,35,121,40,34,13,false);label(c,"×",55,138,23,36);
+  label(c,"ترددات ‎"+picker+"G",228,140,23,260);
+  label(c,picker<4?"ترددات مرجعية":"السعودية   ·   الأخضر مرصود",200,186,14,218);
+  if(list.size()>12)label(c,"التالي",332,185,13,62);
+  for(int i=0;i<12&&i+firstKey<list.size();i++){
+   int n=list.get(i+firstKey),x=38+i%3*112,y=215+i/3*72;
+   key(c,x,y,100,60,15,draft.contains(n));
+   label(c,bandName(n),x+50,y+19,20,77);label(c,frequency(n),x+50,y+43,13,91);
+   if(observed.seen.contains(bandName(n))){fill(0xff078354);c.drawCircle(x+87,y+12,4,pen);}
+  }
+  if(picker<4){
+   label(c,"التثبيت متاح للجيل فقط",200,352,19,322);
+   label(c,"قد لا تتوفر تغطية",200,392,15,320);
+  }else label(c,"تختلف حسب المشغّل والتغطية",200,509,14,316);
+  key(c,38,536,324,55,18,true);
+  label(c,!active?"إغلاق":picker<4?"اختيار الجيل فقط":"حفظ الاختيار",200,563,18,300);
+ }
  String liveText(){return cleared?"":String.join(" + ",observed.live);}
  void update(Sample s,String msg,boolean logged){
   sample=s;message=msg;active=logged;cleared=false;
-  if(observed.accept(s)||!logged){lte.clear();nr.clear();}
-  options.clear();
-  for(boolean l:new boolean[]{true,false}){
-   TreeSet<Integer> allowed=observed.values(l);
-   (l?lte:nr).retainAll(allowed);
-   for(int n:allowed)options.add((l?"B":"n")+n);
+  if(observed.accept(s)||!logged){
+   lte.clear();nr.clear();legacy=0;
+   if(picker!=0&&logged)openPicker(0);
   }
-  if(offset>=options.size())offset=0;
   String desc=s==null?msg:s.mode;
   if(s!=null)for(int i=0;i<2;i++)if(s.present[i])desc+=" "+Readout.field(s,0,i)+" "+Readout.field(s,2,i)+" "+Readout.field(s,1,i);
   details.setContentDescription(desc);refresh();
  }
- void clear(){lte.clear();nr.clear();refresh();}
- void toggle(int i){
-  if(!active||reading||code(i).isEmpty())return;
-  TreeSet<Integer> set=code(i).startsWith("B")?lte:nr;
-  if(!set.remove(number(i)))set.add(number(i));
-  refresh();
- }
+ void clear(){legacy=0;lte.clear();nr.clear();refresh();}
  String combo(){
+  if(legacy!=0)return legacy+"G";
   StringBuilder s=new StringBuilder();
   for(int n:lte){if(s.length()>0)s.append(" + ");s.append("B").append(n);}
   for(int n:nr){if(s.length()>0)s.append(" + ");s.append("n").append(n);}
   return s.toString();
  }
- boolean ready(){return active&&sample!=null&&!reading&&(!lte.isEmpty()||!nr.isEmpty());}
+ boolean ready(){return active&&sample!=null&&!reading&&(legacy!=0||!lte.isEmpty()||!nr.isEmpty());}
  void refresh(){
-  next.setVisibility(!menuVisible&&options.size()>6?VISIBLE:GONE);
-  for(int i=0;i<6;i++){buttons[i].setVisibility(!menuVisible&&!code(i).isEmpty()?VISIBLE:GONE);buttons[i].setSelected(selected(i));buttons[i].setContentDescription(code(i));buttons[i].setEnabled(active&&!reading&&!code(i).isEmpty());
-   int count=Math.min(3,options.size()-offset-i/3*3);
-   int width=366/Math.max(1,count),x=17+i%3*width,y=477+i/3*81+(options.size()-offset<=3?38:0);
-   buttons[i].setTag(new Rect(x,y,x+width,y+78));}
+  for(int i=0;i<4;i++){
+   buttons[i].setSelected(!badge(i+2).isEmpty());
+   buttons[i].setEnabled(!reading);
+   buttons[i].setContentDescription("ترددات "+(i+2)+"G "+badge(i+2));
+  }
   requestLayout();slide.setEnabled(ready());slide.setContentDescription("تطبيق "+combo());
   if(!ready()&&drag)cancelDrag();invalidate();
  }
- void submit(){if(ready())host.apply(Plan.choice(nr.isEmpty()?3:lte.isEmpty()?5:4,lte,nr));}
+ void submit(){if(ready())host.apply(Plan.choice(legacy!=0?legacy-1:nr.isEmpty()?3:lte.isEmpty()?5:4,lte,nr));}
  void fill(int c){pen.reset();pen.setAntiAlias(true);pen.setColor(c);}
  void grad(float y,float h,int...colors){fill(Color.WHITE);pen.setShader(new LinearGradient(0,y,0,y+h,colors,null,Shader.TileMode.CLAMP));}
  void rect(Canvas c,float x,float y,float w,float h,float r){c.drawRoundRect(x,y,x+w,y+h,r,r,pen);}
@@ -145,10 +218,7 @@ final class AmberHome extends FrameLayout {
   if(on)grad(117,74,0xffffc343,0xffff9200,0xffc75200);else fill(tone);
   pen.setTypeface(italic);pen.setTextAlign(Paint.Align.CENTER);pen.setTextSize(86);c.drawText(title,x,187,pen);
   String f=on?Readout.field(sample,2,i):"";
-  String signal=on?Readout.field(sample,1,i):"";
-  if(!f.equals("—"))text(c,f,x,230,20,168,tone,Typeface.DEFAULT_BOLD);
-  if(!signal.equals("—"))text(c,signal,x,267,21,165,tone,Typeface.DEFAULT_BOLD);
-  if(on&&f.equals("—")&&signal.equals("—"))label(c,"بلا قياسات",x,240,14,158);
+  if(!f.equals("—"))text(c,f,x,242,20,168,tone,Typeface.DEFAULT_BOLD);
  }
  boolean menuVisible;
  int overlayStart;
@@ -167,8 +237,8 @@ final class AmberHome extends FrameLayout {
   menu(false);
  }
  void menu(boolean open){
-  cancelDrag();menuVisible=open;
-  for(int i=0;i<getChildCount();i++)getChildAt(i).setVisibility((i>=overlayStart)==open?VISIBLE:GONE);
+  cancelDrag();menuVisible=open;picker=0;
+  for(int i=0;i<getChildCount();i++)getChildAt(i).setVisibility((open?i>=overlayStart&&(pickStart==0||i<pickStart):i<overlayStart)?VISIBLE:GONE);
   refresh();
  }
  void icon(Canvas c,int id,float x,float y){
@@ -233,16 +303,12 @@ final class AmberHome extends FrameLayout {
    fill(0xff675f56);c.drawLine(x-2,y,x+2,y,pen);c.drawLine(x,y-2,x,y+2,pen);
   }
   display(c,liveText());
-  label(c,"النطاقات المرصودة",200,464,14,280);
-  if(options.isEmpty())label(c,"بانتظار قراءة الراوتر",200,548,18,330);
-  if(options.size()>6)label(c,"التالي",343,464,14,66);
-  for(int i=0;i<Math.min(6,options.size()-offset);i++){
-   Rect r=(Rect)buttons[i].getTag();int x=r.centerX(),y=r.top+4;
-   key(c,r.left+5,y,r.width()-10,68,18,selected(i));
-   label(c,code(i),x,y+24,25,95);
-   String[] parts=Network.show(""+number(i),code(i).substring(0,1)).split("   ·   ");
-   if(parts.length>1)text(c,parts[1],x,y+51,15,99,black,Typeface.DEFAULT);
-   if(observed.live.contains(code(i))&&!cleared){fill(0xff00774f);c.drawCircle(r.right-19,y+15,4,pen);}
+  for(int i=0;i<4;i++){
+   int g=i+2,x=22+i%2*182,y=465+i/2*89;
+   String value=badge(g);
+   key(c,x,y,174,77,19,!value.isEmpty());
+   label(c,"ترددات ‎"+g+"G",x+87,y+(value.isEmpty()?38:25),20,150);
+   if(!value.isEmpty())label(c,value,x+87,y+54,14,155);
   }
   grad(652,65,0xff948982,0xffebe6e2,0xfffdfaf8,0xffb6ada6);rect(c,23,653,354,64,32);
   text(c,reading?"جارٍ التحقق":!active?"قراءة فقط":"اسحب للتطبيق",187,684,20,190,ready()?black:0xff746a62,Typeface.DEFAULT_BOLD);
@@ -251,7 +317,7 @@ final class AmberHome extends FrameLayout {
   float x=312-282*progress;
   key(c,x,659,57,49,16,ready());fill(ready()?0xffb15500:0xff99938d);pen.setStrokeWidth(2);
   for(int j=0;j<6;j++)c.drawLine(x+11,670+j*5,x+46,670+j*5,pen);
-  if(menuVisible)drawMenu(c);
+  if(menuVisible)drawMenu(c);else if(picker!=0)drawPicker(c);
   c.restore();
  }
 }

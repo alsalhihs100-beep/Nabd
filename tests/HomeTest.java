@@ -12,6 +12,11 @@ import java.io.*;
 @Config(sdk=34,qualifiers="ar-rSA")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class HomeTest {
+ private void choose(AmberHome h,int gen,int band){
+  h.buttons[gen-2].performClick();
+  org.junit.Assert.assertEquals(gen,h.picker);
+  h.picks[h.list.indexOf(band)].performClick();h.accept.performClick();
+ }
  private void swipe(View slider,float dest){
   for(int act:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP}){
    MotionEvent e=MotionEvent.obtain(0,15,act,slider.getWidth()*(act==0?.91f:dest),slider.getHeight()/2f,0);
@@ -38,10 +43,10 @@ public class HomeTest {
    public void apply(Plan p){calls[0]=p;}
   });
   h.layout(0,0,400,740);h.update(reading("01","B8","n78"),"",true);
-  h.toggle(0);h.toggle(1);swipe(h.slide,.5f);org.junit.Assert.assertNull(calls[0]);
+  choose(h,4,8);choose(h,5,78);swipe(h.slide,.5f);org.junit.Assert.assertNull(calls[0]);
   swipe(h.slide,.06f);org.junit.Assert.assertNotNull(calls[0]);
   org.junit.Assert.assertEquals("LTE_AND_5G",calls[0].want[0]);
-  h.toggle(0);swipe(h.slide,.06f);org.junit.Assert.assertEquals("Only_5G",calls[0].want[0]);
+  choose(h,4,8);swipe(h.slide,.06f);org.junit.Assert.assertEquals("Only_5G",calls[0].want[0]);
  }
  @Test public void portrait() throws Exception{
   Main a=Robolectric.buildActivity(Main.class).setup().get();
@@ -52,7 +57,7 @@ public class HomeTest {
   a.render(reading("01","B8","n41"));
   j.put("rmcc","420").put("rmnc","01");
   a.render(new Sample(j));
-  h.buttons[2].performClick();h.buttons[5].performClick();
+  choose(h,4,8);choose(h,5,78);
   org.junit.Assert.assertEquals("B8 + n78",h.combo());
   org.junit.Assert.assertEquals("B3",h.sample.band[0]);
   org.junit.Assert.assertEquals("n78",h.sample.band[1]);
@@ -63,6 +68,13 @@ public class HomeTest {
   Bitmap b=Bitmap.createBitmap(692,1388,Bitmap.Config.ARGB_8888);shell.draw(new Canvas(b));
   File out=new File("build/preview/home.png");out.getParentFile().mkdirs();
   try(FileOutputStream stream=new FileOutputStream(out)){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  h.buttons[2].performClick();
+  org.junit.Assert.assertTrue(h.list.contains(28));
+  shell.measure(View.MeasureSpec.makeMeasureSpec(692,1073741824),View.MeasureSpec.makeMeasureSpec(1388,1073741824));
+  shell.layout(0,0,692,1388);shell.draw(new Canvas(b));
+  try(FileOutputStream stream=new FileOutputStream("build/preview/lte.png")){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  h.picks[0].performClick();a.onBackPressed();
+  org.junit.Assert.assertEquals("B8 + n78",h.combo());
   h.getChildAt(0).performClick();org.junit.Assert.assertTrue(h.menuVisible);
   shell.measure(View.MeasureSpec.makeMeasureSpec(692,1073741824),View.MeasureSpec.makeMeasureSpec(1388,1073741824));
   shell.layout(0,0,692,1388);
@@ -74,7 +86,12 @@ public class HomeTest {
   h.getChildAt(2).performClick();org.junit.Assert.assertEquals("",h.liveText());
   h.update(new Sample(j),"",true);org.junit.Assert.assertEquals("B3 + n78",h.liveText());
   h.update(reading("04","B8",""),"",true);
-  org.junit.Assert.assertEquals(1,h.options.size());
+  org.junit.Assert.assertTrue(h.combo().isEmpty());
+  for(int i=0;i<2;i++){
+   h.buttons[i].performClick();
+   org.junit.Assert.assertFalse(h.picks[0].isEnabled());h.accept.performClick();
+   org.junit.Assert.assertEquals((i+2)+"G",h.combo());
+  }
   h.clear();org.junit.Assert.assertFalse(h.ready());
   a.clearScreen("…");org.junit.Assert.assertNull(h.sample);
  }

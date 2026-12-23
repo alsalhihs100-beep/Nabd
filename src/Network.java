@@ -26,6 +26,7 @@ final class Network {
    case "B28":case "n28":f=700;break;
    case "B40":case "n40":f=2300;break;
    case "B41":case "n41":f=2500;break;
+   case "n77":f=3700;break;
    case "n78":f=3500;break;
   }
   return code+(f==0?"":"   ·   "+f+" MHz");

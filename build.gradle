@@ -6,8 +6,8 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 34
-        versionCode 36
-        versionName '15.0'
+        versionCode 37
+        versionName '16.0'
     }
     sourceSets {
         main {
