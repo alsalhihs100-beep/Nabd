@@ -30,7 +30,7 @@ final class AmberHome extends FrameLayout {
   super(context);this.host=host;setWillNotDraw(false);setLayoutDirection(LAYOUT_DIRECTION_LTR);
   hit("الإعدادات",8,5,72,51,host::menu);
   details=hit("تفاصيل الإشارة",6,65,388,269,host::details);
-  hit("مسح",20,370,79,86,this::clear);
+  hit("مسح",20,370,79,86,()->{cleared=true;clear();});
 
   for(int i=0;i<6;i++){
    final int k=i;
