@@ -3,7 +3,7 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.content.Context;
 final class Glass extends Drawable{
- static final int SKY=0,PANE=1,KEY=2,CHOICE=3,CTA=4,NAV=5;
+ static final int SKY=0,PANE=1,KEY=2,CHOICE=3,CTA=4,NAV=5,AMBER=6;
  final Paint p=new Paint(3);
  final int kind,col;
  final float dp,r;
@@ -23,15 +23,16 @@ final class Glass extends Drawable{
   float x=b.left,y=b.top,w=b.width(),h=b.height();if(w<1||h<1)return;
   rect.set(b);rect.inset(dp*.55f,dp*.55f);
   int[] colors;
-  if(kind==SKY)colors=new int[]{0xfff6f5ff,0xfff9fbff,0xffe3edff};
-  else if(kind==CTA)colors=new int[]{0xff7838dd,0xff592ada,0xff174ecb};
-  else if(kind==CHOICE)colors=new int[]{0xff6133cc,0xff000000|col,0xff273cc0};
-  else if(kind==NAV)colors=new int[]{0xfff6f5ff,0xfff7f7ff,0xffedefff};
-  else if(kind==KEY)colors=new int[]{0xffffffff,0xfffdfdff,0xfff2f5ff};
-  else colors=new int[]{0xffffffff,0xfffdfdff,0xfff7faff};
+  if(kind==SKY)colors=new int[]{0xfffcfaf8,0xfff7f4ef,0xffe8e1da};
+  else if(kind==AMBER)colors=new int[]{0xffffed99,0xffffb118,0xffff8500};
+  else if(kind==CTA)colors=new int[]{0xff302a26,0xff171311,0xff392c21};
+  else if(kind==CHOICE)colors=new int[]{0xffa24100,0xff000000|col,0xff733300};
+  else if(kind==NAV)colors=new int[]{0xfffcfaf8,0xfffaf7f3,0xffebe5df};
+  else if(kind==KEY)colors=new int[]{0xffffffff,0xfffffdfa,0xffe9e2da};
+  else colors=new int[]{0xffffffff,0xfffffdfa,0xfff8f5f2};
   body=new LinearGradient(x,y,x+w*.63f,y+h,colors,null,Shader.TileMode.CLAMP);
   shine=new RadialGradient(x+w*.07f,y-h*.18f,Math.max(w*.85f,h),new int[]{(col==0?0x20ffffff:0x10000000|col),0x00ffffff},null,Shader.TileMode.CLAMP);
-  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0xffffffff,0xffd8d6f6,0xffffffff,0xffcfd9ef},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
+  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0xffffffff,0xffe4dcd2,0xffffffff,0xffbfae9c},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
  }
  void glow(Canvas c,float x,float y,float radius,int color){
   p.setShader(new RadialGradient(x,y,radius,color,color&0xffffff,Shader.TileMode.CLAMP));c.drawCircle(x,y,radius,p);
@@ -45,9 +46,15 @@ final class Glass extends Drawable{
    c.restore();return;
   }
   c.drawRoundRect(rect,r,r,p);
+  if(kind==KEY||kind==AMBER){
+   p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp*2);
+   p.setColor(kind==KEY?0x40725c42:0x907a3700);c.drawRoundRect(rect,r,r,p);
+   p.setColor(0xafffffff);p.setStrokeWidth(dp);
+   c.drawLine(rect.left+r,rect.top+2*dp,rect.right-r,rect.top+2*dp,p);
+  }
   if(kind==PANE||kind==NAV){p.setShader(shine);c.drawRoundRect(rect,r,r,p);}
   p.setShader(null);
-  if(pressed){p.setColor(0x263721bf);c.drawRoundRect(rect,r,r,p);}
+  if(pressed){p.setColor(0x26883900);c.drawRoundRect(rect,r,r,p);}
   p.setColor(0xffffffff);p.setAlpha(opacity);p.setShader(stroke);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp*.9f);c.drawRoundRect(rect,r,r,p);
  }
  public void setAlpha(int a){opacity=a;invalidateSelf();}

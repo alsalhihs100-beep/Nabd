@@ -7,5 +7,5 @@ sdkInfo:
   minSdkVersion: 26
   targetSdkVersion: 34
 versionInfo:
-  versionCode: 32
-  versionName: '11.0'
+  versionCode: 33
+  versionName: '12.0'

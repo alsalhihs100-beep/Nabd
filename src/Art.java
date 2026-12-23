@@ -5,8 +5,8 @@ import android.graphics.*;
 import android.os.SystemClock;
 import java.util.List;
 class Art extends View{
- static final int[] C={0xff5528b2,0xff004f9d};
- static final int DIM=0xff565d77,WHITE=0xff181c37;
+ static final int[] C={0xff984000,0xff734522};
+ static final int DIM=0xff64594e,WHITE=0xff201a15;
  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  final float dp;
  Art(Context c){super(c);dp=getResources().getDisplayMetrics().density;}
