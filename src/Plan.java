@@ -42,11 +42,20 @@ final class Plan{
   for(int i=1;i<=2;i++)if(!want[i].isEmpty()&&(!want[i].equals(s.value(i))||!s.allowed(i).isEmpty()))return false;
   return true;
  }
+ String codes(){
+  ArrayList<String> a=new ArrayList<>();
+  for(int k=1;k<=2;k++)for(int b:Bands.numbers(k,want[k]))a.add((k==1?"B":"n")+b);
+  return String.join(" + ",a);
+ }
  boolean send(Router r,Bands.State s,int[] order)throws Exception{
   for(int k:order){
    if(want[k].isEmpty()||want[k].equals(s.value(k)))continue;
    Bands.apply(r,s,k,want[k],()->{});
-   s=Bands.read(r);
+   for(int poll=0;poll<4;poll++){
+    if(poll>0)Thread.sleep(700);
+    s=Bands.read(r);
+    if(want[k].equals(s.value(k))&&s.allowed(k).isEmpty())break;
+   }
    if(!want[k].equals(s.value(k))||!s.allowed(k).isEmpty())return false;
   }
   return matches(Bands.read(r));
@@ -57,7 +66,9 @@ final class Plan{
   if(matches(now))return "الإعداد مطابق بالفعل";
   save.run();
   try{
-   if(send(r,now,new int[]{1,2,0}))return "تم التحقق من الإعداد\n"+preview()+"\nالاتصال الفعلي يظهر على الرئيسية.";
+   // Select the dual bearer before setting its masks. Switching mode can reset them.
+   int[] order="LTE_AND_5G".equals(want[0])&&!want[1].isEmpty()&&!want[2].isEmpty()?new int[]{0,1,2}:new int[]{1,2,0};
+   if(send(r,now,order))return "تم التحقق من الإعداد\n"+(codes().isEmpty()?preview():codes());
   }catch(Exception ignored){}
   try{
    Bands.State current=Bands.read(r);

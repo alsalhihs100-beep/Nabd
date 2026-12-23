@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   16.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   17.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -191,7 +191,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   16.0");
+  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   17.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -407,7 +407,7 @@ public class Main extends Activity{
  TextView change,legacyTech,legacyBand;LinearLayout timeline,legacy;
  String requested="",savedMode="";
  long fastUntil;
- void switching(String target){atlas.clear();
+ void switching(String target){atlas.clear();amber.verified="";
   epoch++;lock(false);requested=target;savedMode="";paused=false;pause.setText("إيقاف");
   samples.clear();plot.invalidate();go(0);clearScreen("جارٍ التحقق من الشبكة…");
   heroMessage(target.isEmpty()?"تحديث":Bands.label(0,target),"بانتظار الراوتر");live.setText("جارٍ التطبيق");note.setText("بانتظار تأكيد الراوتر");note.setVisibility(0);renderStats();
@@ -436,12 +436,18 @@ public class Main extends Activity{
     if(visible&&page==0&&quick!=null){
      String issue=quick.reason(s);
      if(!issue.isEmpty()){explain("تعذّر التطبيق",issue);return;}
-     if(quick.matches(s)){toast("الإعداد مطابق");return;}
+     if(quick.matches(s)){matched(quick);return;}
      new Editor(s).confirm(quick,false,true);return;
     }
     if(visible&&page==0){front(false);menu(s);if(preset>=0&&opened!=null)opened.select(preset);}
    });
   });
+ }
+ void matched(Plan p){
+  if(!Legacy.isLegacy(p.want[0])){amber.record(p);toast("الإعداد محفوظ");if(!paused)poll();return;}
+  String gen=ScreenState.generation(p.want[0]);
+  toast(last!=null&&!paused&&!last.inferred&&gen.equals(last.gen)?"متصل بـ "+gen:"الإعداد محفوظ، الاتصال غير مؤكّد");
+  poll();
  }
  void menu(Bands.State s){new Editor(s).show();}
  void finishRadio(){writing=false;amber.reading=false;amber.refresh();change.setText("تعديل الشبكة");schedule();}
@@ -549,7 +555,7 @@ public class Main extends Activity{
    for(TextView t:nc.keySet())paint(t,nr.contains(nc.get(t)),violet);
    lp.setVisibility(index==3||index==4?0:8);np.setVisibility(index==4||index==5?0:8);
    tip.setText(index==1?"يتطلب دعم GSM • قد ينقطع الإنترنت":index==2?"يتطلب تغطية 3G":index==0?"يبقي قفل النطاقات":index==4?"اختر من الجيلين":index==5?"يتطلب تغطية مستقلة":index==6?"الجيل الثالث والرابع":"اختر نطاقًا أو أكثر");
-   tip.setVisibility(index==4||index==3?8:0);
+   tip.setVisibility(index==0||index==5?0:8);
    Plan p=plan();
    StringBuilder codes=new StringBuilder();
    for(int b:lte){if(codes.length()>0)codes.append(" + ");codes.append("B").append(b);}
@@ -604,15 +610,15 @@ public class Main extends Activity{
   void confirm(Plan p,boolean revert,boolean quick){
    String selectedOperator=amber.observed.operator;
    String issue=p.reason(state);if(!issue.isEmpty()){toast(issue);return;}
-   if(p.matches(state)){toast("الإعداد مطابق");return;}
+   if(p.matches(state)){matched(p);return;}
    String description=Bands.label(0,p.want[0]);
    for(int k=1;k<3;k++)if(!p.want[k].isEmpty())description+="\n‎"+Bands.label(k,p.want[k]);
-   final boolean trial=!revert&&Legacy.isLegacy(p.want[0]);
-   if(trial)description+="\nتجربة لمدة 30 ثانية تقريبًا. سيحاول التطبيق استرجاع الإعداد السابق إذا لم يسجّل الراوتر على الجيل المطلوب. أبقِ التطبيق مفتوحًا.";
+   final boolean trial=Legacy.isLegacy(p.want[0])&&p.want[1].isEmpty()&&p.want[2].isEmpty();
+   if(trial)description+="\nقد ينقطع الاتصال. أبقِ التطبيق مفتوحًا لمحاولة الاسترجاع عند الفشل.";
    if(p.want[0].equals("Only_5G"))description+="\nيتطلب 5G مستقلًا (SA). قد تفقد الخدمة عند فصل 4G.";
    if(p.want[0].equals("Only_GSM"))description+="\nحماية 2G أضعف.";
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
-   new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(description+"\n\nقد ينقطع الإنترنت. ابقَ متصلًا بواي فاي الراوتر.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
+   new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(trial?description:description+"\nقد ينقطع الإنترنت.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
     if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;
     if(!selectedOperator.equals(amber.observed.operator)){toast("تغيّرت الشبكة");return;}
     if(!quick)dismiss();amber.clear();amber.reading=true;writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
@@ -620,17 +626,23 @@ public class Main extends Activity{
     pool.execute(()->{
      String msg;
      try{
-      msg=p.execute(r,state,()->{
+      Runnable save=()->{
        Plan prev=p.prior(state);SharedPreferences.Editor editor=prefs.edit();
        for(int j=0;j<3;j++)editor.putString("mix"+j,prev.want[j]);
        if(!editor.commit())throw new IllegalStateException();
-      });
-      if(trial&&msg.startsWith("تم التحقق"))msg=Legacy.check(r,p.want[0],state.value(0),10,3000);
-      else if(trial&&msg.contains("عودة الإعداد"))msg="لم يثبت الجيل المطلوب. تحقّق من دعم الراوتر له. تم التحقق من الإعداد السابق.";
+      };
+      msg=trial?Legacy.run(r,p.want[0],state,save):p.execute(r,state,save);
      }catch(Exception ex){msg="لم يتأكد التغيير. تحقّق من الاتصال والإعدادات.";}
-     String m="";try{m=Bands.read(r).value(0);}catch(Exception ignored){}
+     Bands.State finalState=null;
+     try{finalState=Bands.read(r);}catch(Exception ignored){}
+     boolean confirmed=finalState!=null&&p.matches(finalState);
+     String m=finalState==null?"":finalState.value(0);
+     if(!trial&&!p.codes().isEmpty()){
+      if(confirmed)msg="حُفظت النطاقات المسموحة\n‎"+p.codes()+"\nالنشط يظهر في الشاشة السوداء";
+      else if(msg.startsWith("تم التحقق"))msg="تعذّر تأكيد جميع النطاقات";
+     }
      final String saved=m,report=msg;
-     runOnUiThread(()->{if(dead||id!=epoch)return;savedMode=saved;requested=p.want[0].equals(saved)?saved:"";afterChange();if(foreground)explain("تعديل الشبكة",report);});
+     runOnUiThread(()->{if(dead||id!=epoch)return;savedMode=saved;if(confirmed)amber.record(p);requested=p.want[0].equals(saved)?saved:"";afterChange();if(foreground)explain("تعديل الشبكة",report);});
     });
    }).show();
   }

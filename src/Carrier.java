@@ -14,14 +14,17 @@ final class Carrier{
   if(n>=2016667)return "";
   return java.math.BigDecimal.valueOf(n<600000?5*n:3000000+15*(n-600000),3).stripTrailingZeros().toPlainString()+" MHz";
  }
+ static boolean active(String flag){
+  return flag.matches("(?i)1|active|ca_active|activated|ca_activated");
+ }
  static String secondary(JSONObject j){
   String raw=j.optString("lte_multi_ca_scell_info","");
   LinkedHashSet<String> values=new LinkedHashSet<>();
   if(raw.length()<1024)for(String line:raw.split(";")){
    String[] item=line.split(",",-1);
-   if(item.length<6)continue;
+   if(item.length<5)continue;
    String ch=item[4].trim(),band=lteBand(ch);
-   if(band.isEmpty())band=Network.valid(item[3].trim())?item[3].trim():item[0].trim();
+   if(band.isEmpty())band=item[3].trim();
    if(!Network.valid(band))continue;
    String full=Network.show(band,"B"),code=full.split("   ·   ")[0];
    if(!code.matches("B[0-9]{1,2}"))continue;
@@ -29,8 +32,13 @@ final class Carrier{
    values.add(exact.isEmpty()?full.replace("   ·   "," ≈ "):code+"  "+exact);
   }
   String single=Network.get(j,"lte_ca_scell_band");
-  if(values.isEmpty()&&Network.valid(single)&&Network.get(j,"wan_lte_ca").matches("(?i)1|active|ca_active|activated|ca_activated"))
-   values.add(Network.show(single,"B").replace("   ·   "," ≈ "));
+  if(values.isEmpty()&&active(Network.get(j,"wan_lte_ca"))){
+   for(String token:single.split("[,;+|]")){
+    if(!Network.valid(token.trim()))continue;
+    String code=Network.show(token.trim(),"B");
+    if(code.startsWith("B"))values.add(code.replace("   ·   "," ≈ "));
+   }
+  }
   StringBuilder out=new StringBuilder();
   for(String v:values){if(out.length()>0)out.append("  +  ");out.append(v);}
   return out.toString();

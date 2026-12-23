@@ -88,6 +88,9 @@ final class Bands{
   return String.format(Locale.US,"%032x",new BigInteger(1,x));
  }
  static String apply(Router r,State before,int k,String target,Runnable backup)throws Exception{
+  return apply(r,before,k,target,backup,false);
+ }
+ static String apply(Router r,State before,int k,String target,Runnable backup,boolean trial)throws Exception{
   if(k<0||k>2||target.isEmpty()||!target.equals(norm(k,target))||!before.allowed(k).isEmpty())return "اختيار غير صالح";
   if(before.value(k).equals(target))return "الإعداد مطابق بالفعل";
   JSONObject j=r.settings(fields+",wa_inner_version,cr_version,RD");
@@ -100,6 +103,7 @@ final class Bands{
   JSONObject answer=r.request("set",form);
   String result=answer.optString("result","");
   if(!"success".equalsIgnoreCase(result)&&!"0".equals(result))return "لم يؤكد الراوتر قبول الطلب. راجع الإعداد الحالي.";
+  if(trial&&k==0&&Legacy.isLegacy(target))return Legacy.ACCEPTED;
   Thread.sleep(1200);
   State after=read(r);
   if(!target.equals(after.value(k))||k==2&&!after.allowed(2).isEmpty())return "استلم الراوتر الطلب ولم يتأكد الحفظ. راجع الإعداد قبل المحاولة مجددًا.";

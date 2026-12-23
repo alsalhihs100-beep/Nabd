@@ -48,6 +48,19 @@ public class HomeTest {
   org.junit.Assert.assertEquals("LTE_AND_5G",calls[0].want[0]);
   choose(h,4,8);swipe(h.slide,.06f);org.junit.Assert.assertEquals("Only_5G",calls[0].want[0]);
  }
+ @Test public void legacySwipe()throws Exception{
+  Plan[] calls={null};
+  AmberHome h=new AmberHome(RuntimeEnvironment.getApplication(),new AmberHome.Host(){
+   public void menu(){}public void details(){}public void apply(Plan p){calls[0]=p;}
+  });
+  h.layout(0,0,400,740);h.update(reading("01","B3","n78"),"",true);
+  choose(h,4,3);choose(h,5,78);
+  for(int i=0;i<2;i++){
+   h.buttons[i].performClick();swipe(h.slide,.04f);
+   org.junit.Assert.assertArrayEquals(new String[]{i==0?"Only_GSM":"Only_WCDMA","",""},calls[0].want);
+   org.junit.Assert.assertEquals("B3 + n78",h.liveText());
+  }
+ }
  @Test public void portrait() throws Exception{
   Main a=Robolectric.buildActivity(Main.class).setup().get();
   AmberHome h=a.amber;
@@ -68,6 +81,13 @@ public class HomeTest {
   Bitmap b=Bitmap.createBitmap(692,1388,Bitmap.Config.ARGB_8888);shell.draw(new Canvas(b));
   File out=new File("build/preview/home.png");out.getParentFile().mkdirs();
   try(FileOutputStream stream=new FileOutputStream(out)){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  h.record(Plan.choice(4,java.util.Arrays.asList(1,3,8,40),java.util.Arrays.asList(41,78)));
+  h.clear();
+  j.put("wan_lte_ca","ca_activated").put("lte_multi_ca_scell_info","1,12,0,1,300,20;2,12,0,8,3700,10;3,12,0,40,39000,20;");
+  a.render(new Sample(j));shell.draw(new Canvas(b));
+  try(FileOutputStream stream=new FileOutputStream("build/preview/multi.png")){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
+  j.put("wan_lte_ca","ca_deactivated");a.render(new Sample(j));
+  choose(h,4,8);choose(h,5,78);
   h.buttons[2].performClick();
   org.junit.Assert.assertTrue(h.list.contains(28));
   shell.measure(View.MeasureSpec.makeMeasureSpec(692,1073741824),View.MeasureSpec.makeMeasureSpec(1388,1073741824));
@@ -89,9 +109,13 @@ public class HomeTest {
   org.junit.Assert.assertTrue(h.combo().isEmpty());
   for(int i=0;i<2;i++){
    h.buttons[i].performClick();
-   org.junit.Assert.assertFalse(h.picks[0].isEnabled());h.accept.performClick();
+   org.junit.Assert.assertEquals(0,h.picker);
    org.junit.Assert.assertEquals((i+2)+"G",h.combo());
+   shell.draw(new Canvas(b));
+   try(FileOutputStream stream=new FileOutputStream("build/preview/"+(i+2)+"G.png")){b.compress(Bitmap.CompressFormat.PNG,100,stream);}
   }
+  h.buttons[1].performClick();
+  org.junit.Assert.assertFalse(h.ready());
   h.clear();org.junit.Assert.assertFalse(h.ready());
   a.clearScreen("…");org.junit.Assert.assertNull(h.sample);
  }

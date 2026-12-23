@@ -14,6 +14,8 @@ final class AmberHome extends FrameLayout {
  final TreeSet<Integer> lte=new TreeSet<>(),nr=new TreeSet<>();
  final Observed observed=new Observed();
  boolean cleared;
+ String verified="",verifiedMode="";
+ void record(Plan p){verified=p.codes();verifiedMode=p.want[0];invalidate();}
  static final int black=0xff17120f, amber=0xffff9a00;
  final View[] buttons=new View[4];
  final View slide,details;
@@ -69,14 +71,14 @@ final class AmberHome extends FrameLayout {
   }
  }
  // Saudi mobile spectrum reference, separate from serving cell telemetry.
- static final int[][] catalog={{8,3},{1},{28,20,8,3,1,40,41,38},{28,20,8,3,1,40,41,78,77}};
+ static final int[][] catalog={{},{},{28,20,8,3,1,40,41,38},{28,20,8,3,1,40,41,78,77}};
  final TreeSet<Integer> draft=new TreeSet<>();
  final java.util.ArrayList<Integer> list=new java.util.ArrayList<>();
  int picker,legacy,pickStart,firstKey;
  final View[] picks=new View[12];
  View accept,advance;
  String badge(int g){
-  if(g<4)return legacy==g?"تلقائي":"";
+  if(g<4)return legacy==g?"✓":"";
   java.util.ArrayList<String> codes=new java.util.ArrayList<>();
   for(int n:g==4?lte:nr)codes.add((g==4?"B":"n")+n);
   return String.join(" + ",codes);
@@ -89,7 +91,7 @@ final class AmberHome extends FrameLayout {
   for(int i=0;i<12;i++){
    final int j=i;
    picks[i]=hit("",34+i%3*112,213+i/3*72,108,68,()->{
-    if(picker<4||firstKey+j>=list.size()||!active)return;
+    if(firstKey+j>=list.size()||!active)return;
     int n=list.get(firstKey+j);
     if(!draft.remove(n))draft.add(n);
     syncPicker();
@@ -99,6 +101,12 @@ final class AmberHome extends FrameLayout {
   openPicker(0);
  }
  void openPicker(int g){
+  if(g==2||g==3){
+   if(!active){android.widget.Toast.makeText(getContext(),"سجّل الدخول",0).show();return;}
+   if(reading)return;
+   cancelDrag();lte.clear();nr.clear();legacy=legacy==g?0:g;
+   refresh();return;
+  }
   cancelDrag();picker=g;firstKey=0;draft.clear();list.clear();
   if(g==0){menu(false);return;}
   for(int n:catalog[g-2])list.add(n);
@@ -121,16 +129,15 @@ final class AmberHome extends FrameLayout {
    v.setVisibility(k<list.size()?VISIBLE:GONE);
    if(k>=list.size())continue;
    int n=list.get(k);
-   v.setEnabled(active&&picker>=4);v.setSelected(draft.contains(n));
+   v.setEnabled(active);v.setSelected(draft.contains(n));
    v.setContentDescription(bandName(n)+" "+frequency(n));
   }
-  accept.setContentDescription(!active?"إغلاق":picker<4?"اختيار الجيل فقط":"حفظ الاختيار");
+  accept.setContentDescription(!active?"إغلاق":"حفظ الاختيار");
   invalidate();
  }
  void savePicker(){
   if(active&&!reading){
-   if(picker<4){lte.clear();nr.clear();legacy=picker;}
-   else{
+   {
     legacy=0;TreeSet<Integer> target=picker==4?lte:nr;
     target.clear();target.addAll(draft);
    }
@@ -142,7 +149,7 @@ final class AmberHome extends FrameLayout {
   grad(100,519,0xfffffdfa,0xffe7dfd7,0xfffaf7f4);rect(c,18,100,364,519,28);
   key(c,35,121,40,34,13,false);label(c,"×",55,138,23,36);
   label(c,"ترددات ‎"+picker+"G",228,140,23,260);
-  label(c,picker<4?"ترددات مرجعية":"السعودية   ·   الأخضر مرصود",200,186,14,218);
+  label(c,"الأخضر مرصود",200,186,14,218);
   if(list.size()>12)label(c,"التالي",332,185,13,62);
   for(int i=0;i<12&&i+firstKey<list.size();i++){
    int n=list.get(i+firstKey),x=38+i%3*112,y=215+i/3*72;
@@ -150,17 +157,17 @@ final class AmberHome extends FrameLayout {
    label(c,bandName(n),x+50,y+19,20,77);label(c,frequency(n),x+50,y+43,13,91);
    if(observed.seen.contains(bandName(n))){fill(0xff078354);c.drawCircle(x+87,y+12,4,pen);}
   }
-  if(picker<4){
-   label(c,"التثبيت متاح للجيل فقط",200,352,19,322);
-   label(c,"قد لا تتوفر تغطية",200,392,15,320);
-  }else label(c,"تختلف حسب المشغّل والتغطية",200,509,14,316);
   key(c,38,536,324,55,18,true);
-  label(c,!active?"إغلاق":picker<4?"اختيار الجيل فقط":"حفظ الاختيار",200,563,18,300);
+  label(c,!active?"إغلاق":"حفظ الاختيار",200,563,18,300);
  }
- String liveText(){return cleared?"":String.join(" + ",observed.live);}
+ String liveText(){if(cleared||paused)return "";
+  if(sample!=null&&!sample.inferred&&("2G".equals(sample.gen)||"3G".equals(sample.gen)))return sample.gen;
+  return String.join(" + ",observed.live);}
  void update(Sample s,String msg,boolean logged){
   sample=s;message=msg;active=logged;cleared=false;
+  if(s!=null&&!s.configured.isEmpty()&&!verifiedMode.equals(s.configured))verified="";
   if(observed.accept(s)||!logged){
+   verified="";
    lte.clear();nr.clear();legacy=0;
    if(picker!=0&&logged)openPicker(0);
   }
@@ -181,7 +188,7 @@ final class AmberHome extends FrameLayout {
   for(int i=0;i<4;i++){
    buttons[i].setSelected(!badge(i+2).isEmpty());
    buttons[i].setEnabled(!reading);
-   buttons[i].setContentDescription("ترددات "+(i+2)+"G "+badge(i+2));
+   buttons[i].setContentDescription((i<2?"":"ترددات ")+(i+2)+"G "+badge(i+2));
   }
   requestLayout();slide.setEnabled(ready());slide.setContentDescription("تطبيق "+combo());
   if(!ready()&&drag)cancelDrag();invalidate();
@@ -274,6 +281,15 @@ final class AmberHome extends FrameLayout {
   grad(375,76,0xff0f0c0a,0xff30231a,0xff15100d);rect(c,100,375,277,76,18);
   if(cleared)return;
   if(s.isEmpty()){text(c,"لا توجد قراءة مؤكدة",238,413,19,249,0xffffbf48,Typeface.DEFAULT_BOLD);return;}
+  if(s.length()>14){
+   String[] parts=s.split(" [+] ");
+   int split=(parts.length+1)/2;
+   for(int row=0;row<2;row++){
+    String line=String.join(" + ",java.util.Arrays.copyOfRange(parts,row==0?0:split,row==0?split:parts.length));
+    text(c,line,238,397+row*31,21,250,0xffffc018,Typeface.DEFAULT_BOLD);
+   }
+   return;
+  }
   text(c,s,238,413,31,250,0xffffc018,Typeface.create("monospace",Typeface.BOLD));
   if(s.length()<14){
    fill(0xcf21150e);pen.setStrokeWidth(1.1f);
@@ -294,7 +310,12 @@ final class AmberHome extends FrameLayout {
    generation(c,0,103);generation(c,1,297);
    grad(115,165,0x00b89974,0xffc6b9ac,0x00b89974);rect(c,199,115,2,165,1);
    String status=paused?"القراءة متوقفة":sample.inferred?"قراءة تقديرية":observed.name();
-   text(c,status,200,316,17,315,black,heavy);
+   text(c,status,200,verified.isEmpty()&&observed.extra.isEmpty()?316:276,17,315,black,heavy);
+   if(!verified.isEmpty())label(c,"آخر حفظ   ‎"+verified,200,304,16,357);
+   if(!observed.extra.isEmpty())label(c,"غير مؤكّد   ‎"+String.join(" + ",observed.extra),200,329,14,355);
+  }else if(sample!=null&&("2G".equals(sample.gen)||"3G".equals(sample.gen))){
+   text(c,sample.gen,200,190,90,305,0xffe57900,italic);
+   label(c,observed.name(),200,295,17,310);
   }else label(c,sample==null?message:sample.mode,200,201,24,347);
   grad(350,390,0xfff7f3f0,0xffdad3ce,0xfffcfbfa,0xffe5dfd9);rect(c,7,349,386,387,24);
   fill(0x0c77665a);for(int j=365;j<720;j+=3)c.drawLine(15,j,385,j,pen);
@@ -307,11 +328,12 @@ final class AmberHome extends FrameLayout {
    int g=i+2,x=22+i%2*182,y=465+i/2*89;
    String value=badge(g);
    key(c,x,y,174,77,19,!value.isEmpty());
+   if(g<4){label(c,g+"G",x+87,y+38,28,150);continue;}
    label(c,"ترددات ‎"+g+"G",x+87,y+(value.isEmpty()?38:25),20,150);
    if(!value.isEmpty())label(c,value,x+87,y+54,14,155);
   }
   grad(652,65,0xff948982,0xffebe6e2,0xfffdfaf8,0xffb6ada6);rect(c,23,653,354,64,32);
-  text(c,reading?"جارٍ التحقق":!active?"قراءة فقط":"اسحب للتطبيق",187,684,20,190,ready()?black:0xff746a62,Typeface.DEFAULT_BOLD);
+  text(c,reading?"جارٍ التحقق":!active?"قراءة فقط":legacy>0?"اسحب لتجربة ‎"+legacy+"G":"اسحب للتطبيق",187,684,20,190,ready()?black:0xff746a62,Typeface.DEFAULT_BOLD);
   fill(ready()?0xffe57100:0xff9e948c);pen.setStrokeWidth(3);
   for(int j=0;j<3;j++){int x=44+j*10;c.drawLine(x,684,x+7,676,pen);c.drawLine(x,684,x+7,692,pen);}
   float x=312-282*progress;

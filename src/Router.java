@@ -89,7 +89,13 @@ class Router {
   if(n.gen.contains("4G")){
    if(!Network.valid(Network.get(data,"wan_active_band"))||!Network.signal(Network.get(data,"lte_rsrp"))||Network.get(data,"wan_active_channel").isEmpty())
     data=combine(data,part("network_type,wan_active_band,wan_active_channel,lte_rsrp,lte_pci,lte_snr,lte_rsrq"));
-   data=combine(data,part("network_type,lte_ca_pcell_band,lte_ca_pcell_arfcn,lte_multi_ca_scell_info,lte_ca_scell_band,wan_lte_ca"));
+   JSONObject ca=part("network_type,lte_ca_pcell_band,lte_ca_pcell_arfcn,lte_multi_ca_scell_info,lte_ca_scell_band,wan_lte_ca");
+   if(Network.get(ca,"lte_multi_ca_scell_info").isEmpty()&&
+     (Carrier.active(Network.get(data,"wan_lte_ca"))||Network.get(ca,"wan_lte_ca").isEmpty())){
+    ca=combine(ca,part("network_type,wan_lte_ca,lte_multi_ca_scell_info"));
+   }
+   data=combine(data,ca);
+   if(!Network.get(ca,"wan_lte_ca").isEmpty())data.put("wan_lte_ca",ca.optString("wan_lte_ca"));
    if(Network.get(data,"wan_active_channel").isEmpty()&&Network.get(data,"lte_ca_pcell_arfcn").isEmpty()&&!Network.valid(Network.get(data,"wan_active_band")))
     data=combine(data,part("network_type,wan_active_channel,wan_active_band"));
   }

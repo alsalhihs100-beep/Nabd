@@ -5,6 +5,7 @@ import org.json.JSONObject;
 /** Only serving measurements, never configured lock masks. */
 final class Observed {
  final LinkedHashSet<String> seen=new LinkedHashSet<>();
+ final LinkedHashSet<String> extra=new LinkedHashSet<>();
  final LinkedHashSet<String> live=new LinkedHashSet<>();
  String operator="";
  static String operator(JSONObject j){
@@ -21,24 +22,24 @@ final class Observed {
   }
  }
  boolean accept(Sample s){
-  live.clear();
+  live.clear();extra.clear();
   if(s==null)return false;
   boolean changed=!operator.equals(s.operator);
   if(changed||s.operator.isEmpty())seen.clear();
   operator=s.operator;
   if(!s.inferred){
    if(s.present[0]&&s.band[0].matches("B[1-9][0-9]?"))live.add(s.band[0]);
-   if(s.present[0]&&s.ca.matches("(?i)1|active|ca_active|activated|ca_activated")){
+   if(s.present[0]&&(Carrier.active(s.ca)||s.ca.isEmpty())){
     for(String part:s.secondary.split("[+]")){
      String b=part.trim().split(" ")[0];
-     if(b.matches("B[1-9][0-9]?"))live.add(b);
+     if(b.matches("B[1-9][0-9]?")&&!live.contains(b)){if(Carrier.active(s.ca))live.add(b);else extra.add(b);}
     }
    }
    if(s.present[1]&&s.band[1].matches("n[1-9][0-9]{0,2}"))live.add(s.band[1]);
   }
   seen.addAll(live);return changed;
  }
- void reset(){seen.clear();live.clear();operator="";}
+ void reset(){seen.clear();live.clear();extra.clear();operator="";}
  TreeSet<Integer> values(boolean lte){
   TreeSet<Integer> result=new TreeSet<>();
   for(String code:seen)if(code.startsWith(lte?"B":"n")){
