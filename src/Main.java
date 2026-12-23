@@ -74,13 +74,19 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   12.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   13.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
   footerHost=column();slot(shell,footerHost,-2,0);footerHost.setVisibility(8);footerHost.setPadding(d(12),d(4),d(12),d(6));
   nav=line(shell,0);nav.setPadding(d(8),d(7),d(8),d(9));nav.setBackground(glass(Glass.NAV,0,22));
   LinearLayout.LayoutParams navPos=(LinearLayout.LayoutParams)nav.getLayoutParams();navPos.setMargins(d(11),d(4),d(11),d(8));
+  amber=new AmberHome(this,new AmberHome.Host(){
+   public void menu(){if(!writing)homeMenu();}
+   public void details(){if(!writing){if(last==null)poll();else go(1);}}
+   public void apply(Plan plan){if(!writing&&active&&foreground)readSettings(-1,plan);}
+  });
+  shell.addView(amber,new LinearLayout.LayoutParams(-1,0,1));amber.setVisibility(8);
   loginPage=column();slot(root,loginPage,-2,0);buildLogin();
   for(int i=0;i<4;i++){pages[i]=column();slot(root,pages[i],-2,0);pages[i].setVisibility(8);}
   for(int i=3;i>=0;i--){int k=i;buttons[i]=action(nav,tabs[i],false,v->{if(k==1){go(3);speed.show();}else go(k);});flex(buttons[i],2);buttons[i].setTextSize(12);buttons[i].setMinHeight(d(54));buttons[i].setCompoundDrawablePadding(d(3));}
@@ -143,12 +149,30 @@ public class Main extends Activity{
    buttons[i].setCompoundDrawables(null,new Glass.Mark(i,i==index?ink:sub,d(21)),null,null);
   }
  }
+ AmberHome amber;
+ void front(boolean show){
+  amber.setVisibility(show?0:8);head.setVisibility(show?8:0);scroll.setVisibility(show?8:0);
+  nav.setVisibility(!show&&visible&&opened==null?0:8);
+ }
+ void homeMenu(){
+  new AlertDialog.Builder(this).setTitle("نبض").setItems(new String[]{"الشبكة والترددات","الإشارة والسجل","السرعة","الموقع","الأدوات","تحديث"},(d,i)->{
+   if(writing)return;
+   switch(i){
+    case 0:openRadio();break;
+    case 1:front(false);expand(true);break;
+    case 2:go(3);speed.show();break;
+    case 3:go(2);break;
+    case 4:go(3);break;
+    case 5:poll();break;
+   }
+  }).show();
+ }
  void go(int index){
   if(speed.screen.getVisibility()==0)speed.hide();
   if(opened!=null)opened.dismiss();
   page=index;if(index==0)expand(false);else nav.setVisibility(0);
   for(int i=0;i<4;i++)pages[i].setVisibility(i==index?0:8);
-  highlight(index==1?3:index);
+  front(index==0&&visible);highlight(index==1?3:index);
   if(index==1)renderStats();if(index==2){atlas.mount(false);atlas.start(true);}else atlas.stop();
   pages[index].setAlpha(.38f);pages[index].animate().alpha(1).setDuration(180).start();scroll.scrollTo(0,0);
  }
@@ -165,7 +189,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   12.0");
+  front(false);amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   13.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -318,9 +342,11 @@ public class Main extends Activity{
   if(focus>=0&&lines[focus].getVisibility()==8)explainRow(-1);
  }
  void clearScreen(String msg){
+  amber.update(null,msg,active);
   heroMessage(msg,"");historic=null;plot.selected=-1;lead.setText("");timeline.setVisibility(8);legacy.setVisibility(8);mode.setText(msg);note.setVisibility(8);duo.setVisibility(8);last=null;plotLabel.setText(samples.isEmpty()?"RSRP   •   dBm":"سجل سابق");
  }
  void render(Sample s){
+  amber.update(s,"",active);
   String change=Survey.change(last,s);
   if(alerts&&!change.isEmpty()&&foreground)toast(change);
   if(last==null||!last.mode.equals(s.mode)||!java.util.Arrays.equals(last.band,s.band)){
@@ -388,11 +414,12 @@ public class Main extends Activity{
 
  boolean writing;
  void openRadio(){openRadio(-1);}
- void openRadio(final int preset){
+ void openRadio(final int preset){readSettings(preset,null);}
+ void readSettings(final int preset,final Plan quick){
   if(!active){toast("سجّل الدخول أولًا");return;}
   if(writing||!visible||opened!=null)return;
   
-  final int id=epoch;final Router r=router;writing=true;stop();change.setText("جارٍ الفتح…");
+  final int id=epoch;final Router r=router;writing=true;amber.reading=true;amber.refresh();stop();change.setText("جارٍ الفتح…");
   pool.execute(()->{
    Bands.State state=null;
    try{state=Bands.read(r);}catch(Exception e){}
@@ -402,18 +429,24 @@ public class Main extends Activity{
     finishRadio();
     if(!foreground)return;
     if(s==null){explain("تعذّرت القراءة","تحقق من اتصال الراوتر وجلسة الدخول.");return;}
-    if(visible&&page==0){menu(s);if(preset>=0&&opened!=null)opened.select(preset);}
+    if(visible&&page==0&&quick!=null){
+     String issue=quick.reason(s);
+     if(!issue.isEmpty()){explain("تعذّر التطبيق",issue);return;}
+     if(quick.matches(s)){toast("الإعداد مطابق");return;}
+     new Editor(s).confirm(quick,false,true);return;
+    }
+    if(visible&&page==0){front(false);menu(s);if(preset>=0&&opened!=null)opened.select(preset);}
    });
   });
  }
  void menu(Bands.State s){new Editor(s).show();}
- void finishRadio(){writing=false;change.setText("تعديل الشبكة");schedule();}
+ void finishRadio(){writing=false;amber.reading=false;amber.refresh();change.setText("تعديل الشبكة");schedule();}
  final class Editor{
   Bands.State state;boolean reading;
   void dismiss(){
    if(opened!=this)return;
    opened=null;editHost.setVisibility(8);editHost.removeAllViews();footerHost.setVisibility(8);footerHost.removeAllViews();
-   monitor.setVisibility(0);keys.setEnabled(true);shortcut.setVisibility(active&&historic==null?0:8);expand(false);
+   monitor.setVisibility(0);keys.setEnabled(true);shortcut.setVisibility(active&&historic==null?0:8);expand(false);front(true);
   }
   final java.util.TreeSet<Integer> lte=new java.util.TreeSet<>(),nr=new java.util.TreeSet<>();
   final java.util.LinkedHashMap<TextView,Integer> lc=new java.util.LinkedHashMap<>(),nc=new java.util.LinkedHashMap<>();
@@ -564,7 +597,8 @@ public class Main extends Activity{
    if(m.isEmpty()){dismiss();restoreRadio(state);return;}
    confirm(new Plan(m,prefs.getString("mix1",""),prefs.getString("mix2","")),true);
   }
-  void confirm(Plan p,boolean revert){
+  void confirm(Plan p,boolean revert){confirm(p,revert,false);}
+  void confirm(Plan p,boolean revert,boolean quick){
    String issue=p.reason(state);if(!issue.isEmpty()){toast(issue);return;}
    if(p.matches(state)){toast("الإعداد مطابق");return;}
    String description=Bands.label(0,p.want[0]);
@@ -575,8 +609,8 @@ public class Main extends Activity{
    if(p.want[0].equals("Only_GSM"))description+="\nحماية 2G أضعف.";
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(description+"\n\nقد ينقطع الإنترنت. ابقَ متصلًا بواي فاي الراوتر.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
-    if(!foreground||dead||!active||writing||!visible||page!=0||opened!=this)return;
-    dismiss();writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
+    if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;
+    if(!quick)dismiss();amber.clear();amber.reading=true;writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
     Router r=router;int id=epoch;
     pool.execute(()->{
      String msg;
