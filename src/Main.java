@@ -151,7 +151,7 @@ public class Main extends Activity{
  }
  AmberHome amber;
  void front(boolean show){
-  amber.setVisibility(show?0:8);head.setVisibility(show?8:0);scroll.setVisibility(show?8:0);
+  amber.paused=paused;amber.setVisibility(show?0:8);head.setVisibility(show?8:0);scroll.setVisibility(show?8:0);
   nav.setVisibility(!show&&visible&&opened==null?0:8);
  }
  void homeMenu(){
@@ -163,7 +163,7 @@ public class Main extends Activity{
     case 2:go(3);speed.show();break;
     case 3:go(2);break;
     case 4:go(3);break;
-    case 5:poll();break;
+    case 5:if(paused)toggle();else poll();break;
    }
   }).show();
  }
@@ -346,7 +346,7 @@ public class Main extends Activity{
   heroMessage(msg,"");historic=null;plot.selected=-1;lead.setText("");timeline.setVisibility(8);legacy.setVisibility(8);mode.setText(msg);note.setVisibility(8);duo.setVisibility(8);last=null;plotLabel.setText(samples.isEmpty()?"RSRP   •   dBm":"سجل سابق");
  }
  void render(Sample s){
-  amber.update(s,"",active);
+  amber.paused=paused;amber.update(s,"",active);
   String change=Survey.change(last,s);
   if(alerts&&!change.isEmpty()&&foreground)toast(change);
   if(last==null||!last.mode.equals(s.mode)||!java.util.Arrays.equals(last.band,s.band)){
