@@ -5,8 +5,8 @@ import android.graphics.*;
 import android.os.SystemClock;
 import java.util.List;
 class Art extends View{
- static final int[] C={0xff92410c,0xff9f3b2c};
- static final int DIM=0xff73584b,WHITE=0xff321d15;
+ static final int[] C={0xff5528b2,0xff004f9d};
+ static final int DIM=0xff565d77,WHITE=0xff181c37;
  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  final float dp;
  Art(Context c){super(c);dp=getResources().getDisplayMetrics().density;}
@@ -19,14 +19,14 @@ class Art extends View{
   Pulse(Context c){super(c);}
   protected void onDraw(Canvas c){
    float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y)*.96f;
-   p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(x,y,r,0x45ff8526,0x00132536,Shader.TileMode.CLAMP));c.drawCircle(x,y,r,p);
-   for(int i=1;i<=4;i++){stroke(0x28ac5011,dp);c.drawCircle(x,y,r*i/4,p);}
+   p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(x,y,r,0x45787aff,0x00132536,Shader.TileMode.CLAMP));c.drawCircle(x,y,r,p);
+   for(int i=1;i<=4;i++){stroke(0x28573cba,dp);c.drawCircle(x,y,r*i/4,p);}
    for(int i=0;i<64;i++){
-    c.save();c.rotate(360f*i/64,x,y);stroke(i%4==0?0xffef7623:0xff966449,1.5f*dp);
+    c.save();c.rotate(360f*i/64,x,y);stroke(i%4==0?0xff9446fa:0xff348dff,1.5f*dp);
     c.drawLine(x,y-r,x,y-r+(i%4==0?7:3)*dp,p);c.restore();
    }
    Path line=new Path();line.moveTo(x-r*1.35f,y);line.lineTo(x-r*.41f,y);line.lineTo(x-r*.22f,y-r*.41f);line.lineTo(x+r*.05f,y+r*.46f);line.lineTo(x+r*.29f,y-r*.2f);line.lineTo(x+r*.43f,y);line.lineTo(x+r*1.35f,y);
-   stroke(0x22ed8033,10*dp);c.drawPath(line,p);stroke(C[0],3*dp);
+   stroke(0x222361db,10*dp);c.drawPath(line,p);stroke(C[0],3*dp);
    p.setShader(new LinearGradient(x-r,0,x+r,0,C[0],C[1],Shader.TileMode.CLAMP));c.drawPath(line,p);
   }
  }
@@ -37,7 +37,7 @@ class Art extends View{
   protected void onDraw(Canvas c){
    float w=getWidth()/18f,h=getHeight();int count=Double.isNaN(value)?0:Math.max(1,Math.min(18,(int)Math.round((value+140)*18/75)));
    for(int j=0;j<18;j++){
-    p.setStyle(Paint.Style.FILL);p.setColor(j<count?C[series]:0x28915a38);
+    p.setStyle(Paint.Style.FILL);p.setColor(j<count?C[series]:0x2848548f);
     c.drawRoundRect(new RectF(j*w+dp,0,(j+1)*w-dp,h),dp*1.4f,dp*1.4f,p);
    }
   }
@@ -66,11 +66,11 @@ class Art extends View{
    float left=34*dp,right=getWidth()-8*dp,top=10*dp,bot=getHeight()-10*dp;
    for(int j=0;j<=4;j++){
     float y=top+(bot-top)*j/4;
-    stroke(0x38985b3c,dp);c.drawLine(left,y,right,y,p);text(c,""+Math.round(hi-(hi-lo)*j/4),14*dp,y+3*dp,10*dp,DIM);
+    stroke(0x387778a9,dp);c.drawLine(left,y,right,y,p);text(c,""+Math.round(hi-(hi-lo)*j/4),14*dp,y+3*dp,10*dp,DIM);
    }
    if(selected>=0&&selected<n){
     float x=right-(n-1-selected)*(right-left)/Math.max(1,n-1);
-    stroke(0xba5d3423,1.3f*dp);c.drawLine(x,top,x,bot,p);
+    stroke(0xba37355e,1.3f*dp);c.drawLine(x,top,x,bot,p);
    }
    for(int i=0;i<2;i++){
     if(filter>=0&&filter!=i)continue;float last=-1,prev=0;

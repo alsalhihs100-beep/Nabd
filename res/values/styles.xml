@@ -1,16 +1,16 @@
 <resources>
  <style name="PulseGlass" parent="@android:style/Theme.Material.Light.NoActionBar">
-  <item name="android:windowBackground">#FAF1E8</item>
-  <item name="android:colorAccent">#983B0A</item>
+  <item name="android:windowBackground">#F7F8FF</item>
+  <item name="android:colorAccent">#6235CD</item>
   <item name="android:windowLightStatusBar">true</item>
   <item name="android:windowLightNavigationBar">true</item>
-  <item name="android:statusBarColor">#FAF1E8</item>
-  <item name="android:navigationBarColor">#FAF1E8</item>
+  <item name="android:statusBarColor">#F7F8FF</item>
+  <item name="android:navigationBarColor">#F7F8FF</item>
   <item name="android:alertDialogTheme">@style/FrostDialog</item>
  </style>
  <style name="FrostDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
-  <item name="android:colorAccent">#983B0A</item>
+  <item name="android:colorAccent">#6235CD</item>
   <item name="android:windowBackground">@drawable/frost</item>
-  <item name="android:textColorPrimary">#331F16</item>
+  <item name="android:textColorPrimary">#171631</item>
  </style>
 </resources>

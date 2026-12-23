@@ -23,15 +23,15 @@ final class Glass extends Drawable{
   float x=b.left,y=b.top,w=b.width(),h=b.height();if(w<1||h<1)return;
   rect.set(b);rect.inset(dp*.55f,dp*.55f);
   int[] colors;
-  if(kind==SKY)colors=new int[]{0xfffffbf6,0xfff3e5d9,0xffe6cdbb};
-  else if(kind==CTA)colors=new int[]{0xffa2400a,0xff903410,0xff6a260c};
-  else if(kind==CHOICE)colors=new int[]{0xff9b410e,0xff000000|col,0xff642407};
-  else if(kind==NAV)colors=new int[]{0xfffffbf6,0xfff7eee6,0xffead4c2};
-  else if(kind==KEY)colors=new int[]{0xffffffff,0xfffcf6ef,0xffecd9c9};
-  else colors=new int[]{0xfffffdfb,0xfffef7f1,0xfff4e5d8};
+  if(kind==SKY)colors=new int[]{0xfff6f5ff,0xfff9fbff,0xffe3edff};
+  else if(kind==CTA)colors=new int[]{0xff7838dd,0xff592ada,0xff174ecb};
+  else if(kind==CHOICE)colors=new int[]{0xff6133cc,0xff000000|col,0xff273cc0};
+  else if(kind==NAV)colors=new int[]{0xfff6f5ff,0xfff7f7ff,0xffedefff};
+  else if(kind==KEY)colors=new int[]{0xffffffff,0xfffdfdff,0xfff2f5ff};
+  else colors=new int[]{0xffffffff,0xfffdfdff,0xfff7faff};
   body=new LinearGradient(x,y,x+w*.63f,y+h,colors,null,Shader.TileMode.CLAMP);
   shine=new RadialGradient(x+w*.07f,y-h*.18f,Math.max(w*.85f,h),new int[]{(col==0?0x20ffffff:0x10000000|col),0x00ffffff},null,Shader.TileMode.CLAMP);
-  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0xffffffff,0xffc89f80,0xfffffff8,0xffae8467},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
+  stroke=new LinearGradient(x,y,x+w,y+h,new int[]{0xffffffff,0xffd8d6f6,0xffffffff,0xffcfd9ef},new float[]{0,.33f,.68f,1},Shader.TileMode.CLAMP);
  }
  void glow(Canvas c,float x,float y,float radius,int color){
   p.setShader(new RadialGradient(x,y,radius,color,color&0xffffff,Shader.TileMode.CLAMP));c.drawCircle(x,y,radius,p);
@@ -47,7 +47,7 @@ final class Glass extends Drawable{
   c.drawRoundRect(rect,r,r,p);
   if(kind==PANE||kind==NAV){p.setShader(shine);c.drawRoundRect(rect,r,r,p);}
   p.setShader(null);
-  if(pressed){p.setColor(0x267b3d11);c.drawRoundRect(rect,r,r,p);}
+  if(pressed){p.setColor(0x263721bf);c.drawRoundRect(rect,r,r,p);}
   p.setColor(0xffffffff);p.setAlpha(opacity);p.setShader(stroke);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp*.9f);c.drawRoundRect(rect,r,r,p);
  }
  public void setAlpha(int a){opacity=a;invalidateSelf();}
