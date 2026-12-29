@@ -28,6 +28,18 @@ public class LegacyTest {
   assertTrue(Legacy.check(f,"Only_WCDMA","Only_LTE",3,0).contains("استُعيد"));
   assertEquals(1,f.writes);
  }
+ @Test public void splitReadKeepsSavedMode()throws Exception{
+  Fake f=new Fake(){
+   JSONObject part(String keys){
+    if(keys.equals("network_type"))return super.part(keys);
+    if(keys.equals("net_select"))return new JSONObject();
+    JSONObject info=super.part(keys);info.remove("network_type");return info;
+   }
+  };
+  f.mode="Only_WCDMA";f.type="UMTS";
+  assertTrue(Legacy.check(f,"Only_WCDMA","Only_LTE",2,0).startsWith("اتصل"));
+  assertEquals(0,f.writes);
+ }
  @Test public void mismatchedMode()throws Exception{
   Fake f=new Fake();f.type="UTRAN";
   assertFalse(Legacy.check(f,"Only_WCDMA","Only_LTE",3,0).startsWith("اتصل"));

@@ -66,9 +66,8 @@ final class Plan{
   if(matches(now))return "الإعداد مطابق بالفعل";
   save.run();
   try{
-   // Select the dual bearer before setting its masks. Switching mode can reset them.
-   int[] order="LTE_AND_5G".equals(want[0])&&!want[1].isEmpty()&&!want[2].isEmpty()?new int[]{0,1,2}:new int[]{1,2,0};
-   if(send(r,now,order))return "تم التحقق من الإعداد\n"+(codes().isEmpty()?preview():codes());
+   // Changing the bearer can reset either mask, even for single-generation plans.
+   if(send(r,now,new int[]{0,1,2}))return "تم التحقق من الإعداد\n"+(codes().isEmpty()?preview():codes());
   }catch(Exception ignored){}
   try{
    Bands.State current=Bands.read(r);
