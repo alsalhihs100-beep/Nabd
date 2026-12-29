@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   17.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   18.0",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -84,6 +84,7 @@ public class Main extends Activity{
   amber=new AmberHome(this,new AmberHome.Host(){
    public void menu(){if(!writing)homeMenu();}
    public void details(){if(!writing){if(last==null)poll();else go(1);}}
+   public void smart(){smartPrompt();}
    public void apply(Plan plan){if(!writing&&active&&foreground)readSettings(-1,plan);}
   });
   shell.addView(amber,new LinearLayout.LayoutParams(-1,0,1));amber.setVisibility(8);
@@ -191,7 +192,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   17.0");
+  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   18.0");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -416,6 +417,60 @@ public class Main extends Activity{
   fastUntil=SystemClock.elapsedRealtime()+25000;finishRadio();if(foreground)poll();
  }
 
+ Smart smart;
+ AlertDialog scanDialog;
+ void smartPrompt(){
+  if(!active){toast("سجّل الدخول أولًا");return;}
+  if(writing||!foreground||!visible||page!=0)return;
+  if(prefs.getBoolean("smartConsent18",false)){startSmart(null,null);return;}
+  new AlertDialog.Builder(this).setTitle("الدمج الذكي")
+   .setMessage("يقارن سرعة التنزيل عبر واي فاي الراوتر ويعتمد الأسرع بعد إعادة القياس. قد تنقطع الخدمة مؤقتًا عن الأجهزة لعدة دقائق.\n\nكل فحص ينزّل حتى 200 MiB من بيانات الاختبار. أبقِ التطبيق مفتوحًا. الضغطات التالية تبدأ الفحص مباشرة.")
+   .setNegativeButton("إلغاء",null).setPositiveButton("بدء الفحص",(d,i)->{
+    prefs.edit().putBoolean("smartConsent18",true).apply();startSmart(null,null);
+   }).show();
+ }
+ void startSmart(Plan selection,Bands.State expected){
+  if(writing||!active||dead||!foreground||!visible||page!=0)return;
+  android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+  android.net.Network wifi=cm.getActiveNetwork();
+  android.net.NetworkCapabilities caps=wifi==null?null:cm.getNetworkCapabilities(wifi);
+  if(caps==null||!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)){
+   toast("اتصل بواي فاي الراوتر مباشرة وأوقف VPN أولًا");return;
+  }
+  String title=selection==null?"الدمج الذكي":"دمج الترددات";
+  AlertDialog dialog=scanDialog=new AlertDialog.Builder(this).setTitle(title)
+   .setMessage("قراءة الإعداد الحالي…").setCancelable(false).setNegativeButton("إيقاف واسترجاع",null).show();
+  dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  Router r=router;
+  Smart task=smart=new Smart(r,msg->runOnUiThread(()->{
+   if(!dead&&dialog.isShowing())dialog.setMessage(msg);
+  }),p->{
+   SharedPreferences.Editor edit=prefs.edit();
+   for(int k=0;k<3;k++)edit.putString("mix"+k,p.want[k]);
+   if(!edit.commit())throw new IllegalStateException();
+  });
+  for(int n:AmberHome.catalog[2])task.lte.add(n);
+  for(int n:AmberHome.catalog[3])task.nr.add(n);
+  task.lte.addAll(amber.observed.values(true));task.nr.addAll(amber.observed.values(false));
+  task.operator=amber.observed.operator;
+  task.probe.wifi=wifi;
+  dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{
+   v.setEnabled(false);dialog.setMessage("جارٍ الإيقاف…");task.cancel();
+  });
+  writing=true;stop();amber.reading=true;amber.refresh();speed.cancel();
+  pool.execute(()->{
+   r.wifi=wifi;
+   String report;
+   try{report=task.run(selection,expected);}finally{r.wifi=null;}
+   runOnUiThread(()->{
+    if(dead)return;
+    smart=null;scanDialog=null;dialog.dismiss();amber.verified="";requested="";savedMode="";
+    if(task.result!=null){amber.clear();amber.record(task.result);savedMode=task.result.want[0];}
+    afterChange();
+    if(foreground)explain(title,report);else prefs.edit().putString("smartReport",report).apply();
+   });
+  });
+ }
  boolean writing;
  void openRadio(){openRadio(-1);}
  void openRadio(final int preset){readSettings(preset,null);}
@@ -617,10 +672,13 @@ public class Main extends Activity{
    if(trial)description+="\nقد ينقطع الاتصال. أبقِ التطبيق مفتوحًا لمحاولة الاسترجاع عند الفشل.";
    if(p.want[0].equals("Only_5G"))description+="\nيتطلب 5G مستقلًا (SA). قد تفقد الخدمة عند فصل 4G.";
    if(p.want[0].equals("Only_GSM"))description+="\nحماية 2G أضعف.";
+   final boolean adaptive=!revert&&p.codes().contains(" + ");
+   if(adaptive)description+="\nإذا فشل الدمج، ستُجرّب الترددات المختارة تدريجيًا وقد يبقى 4G وحده.";
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(trial?description:description+"\nقد ينقطع الإنترنت.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
     if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;
     if(!selectedOperator.equals(amber.observed.operator)){toast("تغيّرت الشبكة");return;}
+    if(adaptive){if(!quick)dismiss();startSmart(p,state);return;}
     if(!quick)dismiss();amber.clear();amber.reading=true;writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
     Router r=router;int id=epoch;
     pool.execute(()->{
@@ -770,8 +828,8 @@ SharedPreferences prefs;boolean alerts;
   });
  }
  void problem(String s){atlas.clear();String info=savedMode.isEmpty()?requested:savedMode;clearScreen(s);heroMessage(s,info.isEmpty()?"":Bands.label(0,info));live.setText("غير متصل");renderStats();note.setVisibility(0);note.setText(s+" • "+(active?"تحقق من شبكة الراوتر":"جرّب تسجيل الدخول"));}
- protected void onResume(){super.onResume();foreground=true;if(visible&&(page==2))atlas.start(false);if(visible&&!paused&&!busy)poll();}
- protected void onPause(){speed.cancel();atlas.stop();foreground=false;reveal.setChecked(false);stop();super.onPause();}
+ protected void onResume(){super.onResume();foreground=true;if(prefs!=null&&prefs.contains("smartReport")){explain("نتيجة الفحص",prefs.getString("smartReport",""));prefs.edit().remove("smartReport").apply();}if(visible&&(page==2))atlas.start(false);if(visible&&!paused&&!busy)poll();}
+ protected void onPause(){if(smart!=null)smart.cancel();speed.cancel();atlas.stop();foreground=false;reveal.setChecked(false);stop();super.onPause();}
  protected void onStop(){if(bio!=null)bio.cancel();super.onStop();}
- protected void onDestroy(){dead=true;speed.exec.shutdownNow();atlas.close();pool.shutdownNow();router.clear();super.onDestroy();}
+ protected void onDestroy(){dead=true;speed.exec.shutdownNow();atlas.close();if(scanDialog!=null)scanDialog.dismiss();if(smart!=null){smart.cancel();pool.execute(router::clear);pool.shutdown();}else{pool.shutdownNow();router.clear();}super.onDestroy();}
 }

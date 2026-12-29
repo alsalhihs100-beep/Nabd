@@ -6,8 +6,30 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 34
-        versionCode 38
-        versionName '17.0'
+        versionCode 39
+        versionName '18.0'
+    }
+    def signingFile = System.getenv('NABD_KEYSTORE')
+    if (signingFile) {
+        signingConfigs {
+            original {
+                storeFile file(signingFile)
+                storePassword System.getenv('NABD_STORE_PASSWORD')
+                keyAlias System.getenv('NABD_ALIAS')
+                keyPassword System.getenv('NABD_KEY_PASSWORD')
+                def ks = java.security.KeyStore.getInstance(storeFile, storePassword.toCharArray())
+                def cert = ks.getCertificate(keyAlias)
+                def sha = java.security.MessageDigest.getInstance('SHA-256')
+                if (!cert || sha.digest(cert.encoded).encodeHex().toString() !=
+                        '42e5b858c0876f985b04134f5c58098b657e2adaae5853c3b91eebbff8ff973c') {
+                    throw new GradleException('Signing certificate does not match Nabd 17.0')
+                }
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.preview' }
+        release { if (signingFile) signingConfig signingConfigs.original }
     }
     sourceSets {
         main {

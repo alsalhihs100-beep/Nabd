@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import org.json.JSONObject;
 
 class Router {
+ android.net.Network wifi;
  private final String base;
  private final CookieManager jar=new CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
  String note="لم يؤكد الراوتر الدخول.";
@@ -28,7 +29,7 @@ class Router {
   return exchange(url,body);
  }
  JSONObject exchange(URL url,String body)throws Exception{
-  HttpURLConnection c=(HttpURLConnection)url.openConnection(Proxy.NO_PROXY);
+  HttpURLConnection c=(HttpURLConnection)(wifi==null?url.openConnection(Proxy.NO_PROXY):wifi.openConnection(url,Proxy.NO_PROXY));
   try{
    c.setInstanceFollowRedirects(false);c.setConnectTimeout(3500);c.setReadTimeout(4000);c.setUseCaches(false);
    c.setRequestProperty("Referer",base);
