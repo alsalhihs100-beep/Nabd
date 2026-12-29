@@ -8,7 +8,7 @@ import java.util.TreeSet;
 
 /** Coordinates use a 400 x 740 portrait grid. No measured text children. */
 final class AmberHome extends FrameLayout {
- interface Host {void menu();void details();void apply(Plan p);default void smart(){}}
+ interface Host {void menu();void details();void apply(Plan p);default void smart(){}default void thorough(){}}
  final Host host;
  final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
  final TreeSet<Integer> lte=new TreeSet<>(),nr=new TreeSet<>();
@@ -30,7 +30,7 @@ final class AmberHome extends FrameLayout {
   hit("الإعدادات",8,5,72,51,host::menu);
   details=hit("تفاصيل الإشارة",6,65,388,269,host::details);
   hit("مسح",20,370,79,86,()->{cleared=true;clear();});
-  hit("الدمج الذكي",89,2,172,51,host::smart);
+  hit("الدمج الذكي",89,2,172,51,host::smart).setOnLongClickListener(v->{host.thorough();return true;});
 
   for(int i=0;i<4;i++){
    final int g=i+2;

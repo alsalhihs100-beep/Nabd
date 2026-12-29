@@ -25,7 +25,7 @@ public class SmartTest {
   Fake(){
    super(new AggregationTest.Modem(),m->{},p->{});
    original=current=new Plan("Only_LTE",Bands.norm(1,"4"),"41");
-   lte.add(3);lte.add(8);
+   fullScan=true;lte.add(3);lte.add(8);
   }
   @Override boolean set(Plan p){
    if(reject&&p.codes().contains("B8"))return false;
@@ -65,5 +65,31 @@ public class SmartTest {
   f.manual(sa.anchored(mask));
   assertEquals("Only_5G",sa.want[0]);
   assertEquals("78",f.result.want[2]);assertEquals(mask,f.result.want[1]);
+ }
+
+ static class Idle extends Smart{
+  int waitMs,writes,reads;
+  Idle(){super(null,m->{},p->{});}
+  @Override void waitForRadio(int ms){waitMs+=ms;}
+  @Override boolean set(Plan p){writes++;return true;}
+  @Override void radioSample(){observe();}
+  @Override void observe(){reads++;observed.live.clear();observed.live.add("B3");}
+ }
+ @Test public void idleNsaKeepsAllNineWithoutSequentialRetries()throws Exception{
+  Idle f=new Idle();
+  Plan p=Smart.pick(Arrays.asList(3),Arrays.asList(1,3,8,20,28,40,41,77,78));
+  f.manual(p);
+  assertEquals(1,f.writes);assertTrue(f.pendingNR);assertEquals(1200,f.waitMs);
+  assertEquals("1,3,8,20,28,40,41,77,78",f.result.want[2]);
+ }
+ @Test public void dualConfirmedEarly()throws Exception{
+  Idle f=new Idle(){@Override void observe(){super.observe();observed.live.add("n78");}};
+  f.manual(Smart.pick(Arrays.asList(3),Arrays.asList(78)));
+  assertFalse(f.pendingNR);assertEquals(400,f.waitMs);
+ }
+ @Test public void noFalseServiceOnWrongAnchor()throws Exception{
+  Idle f=new Idle();
+  assertFalse(f.connected(Smart.pick(Arrays.asList(8),Arrays.asList(78))));
+  assertFalse(f.pendingNR);
  }
 }

@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   18.1",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   18.2",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -84,7 +84,8 @@ public class Main extends Activity{
   amber=new AmberHome(this,new AmberHome.Host(){
    public void menu(){if(!writing)homeMenu();}
    public void details(){if(!writing){if(last==null)poll();else go(1);}}
-   public void smart(){smartPrompt();}
+   public void smart(){smartPrompt(false);}
+   public void thorough(){smartPrompt(true);}
    public void apply(Plan plan){if(!writing&&active&&foreground)readSettings(-1,plan);}
   });
   shell.addView(amber,new LinearLayout.LayoutParams(-1,0,1));amber.setVisibility(8);
@@ -192,7 +193,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   18.1");
+  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   18.2");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -419,17 +420,17 @@ public class Main extends Activity{
 
  Smart smart;
  AlertDialog scanDialog;
- void smartPrompt(){
+ void smartPrompt(boolean full){
   if(!active){toast("سجّل الدخول أولًا");return;}
   if(writing||!foreground||!visible||page!=0)return;
-  if(prefs.getBoolean("smartConsent18",false)){startSmart(null,null);return;}
+  if(!full&&prefs.getBoolean("smartConsent18",false)){startSmart(null,null,false);return;}
   new AlertDialog.Builder(this).setTitle("الدمج الذكي")
-   .setMessage("يقارن سرعة التنزيل عبر واي فاي الراوتر ويعتمد الأسرع بعد إعادة القياس. قد تنقطع الخدمة مؤقتًا عن الأجهزة لعدة دقائق.\n\nكل فحص ينزّل حتى 200 MiB من بيانات الاختبار. أبقِ التطبيق مفتوحًا. الضغطات التالية تبدأ الفحص مباشرة.")
+   .setMessage((full?"فحص شامل لكل نطاق مدرج، وقد يستغرق عدة دقائق.":"فحص سريع للمجموعة والنطاقات المرصودة. اضغط مطولًا على الدمج الذكي للفحص الشامل.")+"\nيقارن سرعة التنزيل عبر واي فاي الراوتر ويعتمد الأسرع بعد إعادة القياس. قد تنقطع الخدمة مؤقتًا عن الأجهزة لعدة دقائق.\n\nكل فحص ينزّل حتى 200 MiB من بيانات الاختبار. أبقِ التطبيق مفتوحًا. الضغطات التالية تبدأ الفحص مباشرة.")
    .setNegativeButton("إلغاء",null).setPositiveButton("بدء الفحص",(d,i)->{
-    prefs.edit().putBoolean("smartConsent18",true).apply();startSmart(null,null);
+    prefs.edit().putBoolean("smartConsent18",true).apply();startSmart(null,null,full);
    }).show();
  }
- void startSmart(Plan selection,Bands.State expected){
+ void startSmart(Plan selection,Bands.State expected,boolean full){
   if(writing||!active||dead||!foreground||!visible||page!=0)return;
   android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
   android.net.Network wifi=cm.getActiveNetwork();
@@ -452,6 +453,7 @@ public class Main extends Activity{
   for(int n:AmberHome.catalog[2])task.lte.add(n);
   for(int n:AmberHome.catalog[3])task.nr.add(n);
   task.lte.addAll(amber.observed.values(true));task.nr.addAll(amber.observed.values(false));
+  task.fullScan=full;
   task.operator=amber.observed.operator;
   task.probe.wifi=wifi;
   dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{
@@ -502,7 +504,7 @@ public class Main extends Activity{
      }
      String issue=quick.reason(s);
      if(!issue.isEmpty()){explain("تعذّر التطبيق",issue);return;}
-     if(quick.matches(s)){matched(quick);return;}
+     if(quick.matches(s)&&!quick.codes().contains(" + ")){matched(quick);return;}
      new Editor(s).confirm(quick,false,true);return;
     }
     if(visible&&page==0){front(false);menu(s);if(preset>=0&&opened!=null)opened.select(preset);}
@@ -676,7 +678,7 @@ public class Main extends Activity{
   void confirm(Plan p,boolean revert,boolean quick){
    String selectedOperator=amber.observed.operator;
    String issue=p.reason(state);if(!issue.isEmpty()){toast(issue);return;}
-   if(p.matches(state)&&!p.keepLTE){matched(p);return;}
+   if(p.matches(state)&&!p.keepLTE&&!p.codes().contains(" + ")){matched(p);return;}
    String description=Bands.label(0,p.want[0]);
    for(int k=1;k<3;k++)if(!p.want[k].isEmpty())description+="\n‎"+Bands.label(k,p.want[k]);
    final boolean trial=Legacy.isLegacy(p.want[0])&&p.want[1].isEmpty()&&p.want[2].isEmpty();
@@ -690,7 +692,7 @@ public class Main extends Activity{
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(trial?description:description+"\nقد ينقطع الإنترنت.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
     if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;
     if(!selectedOperator.equals(amber.observed.operator)){toast("تغيّرت الشبكة");return;}
-    if(adaptive){if(!quick)dismiss();startSmart(p,state);return;}
+    if(adaptive){if(!quick)dismiss();startSmart(p,state,false);return;}
     if(!quick)dismiss();amber.clear();amber.reading=true;writing=true;stop();switching(p.want[0]);change.setText("جارٍ التطبيق والتحقق…");
     Router r=router;int id=epoch;
     pool.execute(()->{
