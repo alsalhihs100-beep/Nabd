@@ -33,6 +33,17 @@ public class AggregationTest{
   assertEquals("SET_BEARER_PREFERENCE",r.writes.get(0));
   assertFalse(new Plan(plan.want[0],Bands.encode(1,Arrays.asList(3)),plan.want[2]).matches(Bands.read(r)));
  }
+ @Test public void singleGenerationAndPartialDualPlansSurviveReset()throws Exception{
+  for(int index:new int[]{3,5,4}){
+   Modem r=new Modem();r.mode="WL_AND_5G";
+   Plan plan=Plan.choice(index,Arrays.asList(3,8),Arrays.asList(41,78));
+   if(index==4)plan=new Plan(plan.want[0],plan.want[1],"");
+   assertTrue(plan.execute(r,Bands.read(r),()->{}).startsWith("تم التحقق"));
+   assertEquals("SET_BEARER_PREFERENCE",r.writes.get(0));
+   assertEquals(2,r.writes.size());
+   assertTrue(plan.matches(Bands.read(r)));
+  }
+ }
  @Test public void extraCarriers()throws Exception{
   JSONObject j=new JSONObject().put("network_type","ENDC").put("wan_active_band","B3").put("nr5g_action_band","n78")
     .put("lte_multi_ca_scell_info","1,12,0,1,300,20;2,12,0,8,3700,10;3,12,0,40,39000,20;4,12,0,0,0,0;");

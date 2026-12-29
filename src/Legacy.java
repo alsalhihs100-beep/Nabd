@@ -19,7 +19,7 @@ final class Legacy {
   for(int j=0;j<attempts;j++){
    Thread.sleep(delay);
    JSONObject info=router.part("network_type,net_select,wan_active_band");
-   if(Network.get(info,"network_type").isEmpty())info=router.part("network_type");
+   if(Network.get(info,"network_type").isEmpty())info.put("network_type",Network.get(router.part("network_type"),"network_type"));
    String saved=Bands.norm(0,info.optString("net_select",""));
    if(saved.isEmpty())saved=Bands.norm(0,router.part("net_select").optString("net_select",""));
    if(!saved.isEmpty()&&!target.equals(saved)&&!previous.equals(saved))return "تغيّر إعداد الراوتر";
