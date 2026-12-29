@@ -2,7 +2,12 @@ package local.mc;
 import java.util.*;
 final class Plan{
  final String[] want;
- Plan(String m,String l,String n){want=new String[]{m,l,n};}
+ final boolean keepLTE;
+ Plan(String m,String l,String n){this(m,l,n,false);}
+ private Plan(String m,String l,String n,boolean keep){keepLTE=keep;want=new String[]{m,l,n};}
+ Plan anchored(String mask){
+  return new Plan("LTE_AND_5G",mask,want[2],true);
+ }
  static Plan choice(int index,Collection<Integer> l,Collection<Integer> n){
   boolean useL=index==3||index==4,useN=index==4||index==5;
   return new Plan(Bands.modes[index],useL?Bands.encode(1,new ArrayList<>(l)):"",useN?Bands.encode(2,new ArrayList<>(n)):"");

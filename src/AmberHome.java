@@ -8,7 +8,7 @@ import java.util.TreeSet;
 
 /** Coordinates use a 400 x 740 portrait grid. No measured text children. */
 final class AmberHome extends FrameLayout {
- interface Host {void menu();void details();void apply(Plan p);}
+ interface Host {void menu();void details();void apply(Plan p);default void smart(){}default void thorough(){}}
  final Host host;
  final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
  final TreeSet<Integer> lte=new TreeSet<>(),nr=new TreeSet<>();
@@ -30,6 +30,7 @@ final class AmberHome extends FrameLayout {
   hit("الإعدادات",8,5,72,51,host::menu);
   details=hit("تفاصيل الإشارة",6,65,388,269,host::details);
   hit("مسح",20,370,79,86,()->{cleared=true;clear();});
+  hit("الدمج الذكي",89,2,172,51,host::smart).setOnLongClickListener(v->{host.thorough();return true;});
 
   for(int i=0;i<4;i++){
    final int g=i+2;
@@ -81,6 +82,7 @@ final class AmberHome extends FrameLayout {
   if(g<4)return legacy==g?"✓":"";
   java.util.ArrayList<String> codes=new java.util.ArrayList<>();
   for(int n:g==4?lte:nr)codes.add((g==4?"B":"n")+n);
+  if(codes.size()>4)return codes.size()+" نطاقات";
   return String.join(" + ",codes);
  }
  void installPicker(){
@@ -303,7 +305,7 @@ final class AmberHome extends FrameLayout {
   grad(0,55,0xffffffff,0xffe8e1dc,0xffffffff);rect(c,-5,-16,410,71,22);
   key(c,17,9,49,34,12,false);
   for(int i=0;i<3;i++){fill(black);pen.setStrokeWidth(2);c.drawLine(31,19+i*7,52,19+i*7,pen);c.drawCircle(i==1?37:46,19+i*7,3,pen);}
-  label(c,"MC801A",185,28,17,142);label(c,"نبض",319,25,30,80);
+  key(c,96,8,158,38,14,true);label(c,"الدمج الذكي",175,27,18,145);label(c,"نبض",319,25,30,80);
   fill(0xffff8000);pen.setStrokeWidth(3);pen.setStrokeCap(Paint.Cap.ROUND);
   c.drawLines(new float[]{353,29,361,29,361,29,366,17,366,17,374,34,374,34,379,25,379,25,387,25},pen);
   if(sample!=null&&(sample.present[0]||sample.present[1])){

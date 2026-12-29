@@ -4,6 +4,7 @@ import java.net.*;
 import java.util.Locale;
 final class SpeedProbe{
  static final int SIZE=10*1024*1024;
+ android.net.Network wifi; long budget=2L*SIZE;
  static final String[] SERVERS={"https://fsn1-speed.hetzner.com/100MB.bin","https://bom.proof.ovh.net/files/10Mb.dat","https://speedtest.tele2.net/10MB.zip"};
  interface Observer{void update(double mbps,long bytes);}
  interface Status{void change(String s);}
@@ -40,7 +41,7 @@ final class SpeedProbe{
     if(cancelled)throw new InterruptedIOException();
     if(log.length()>0)log.append("\n");
     log.append(host+" • "+error(e));
-    if(spent>=2L*SIZE-65536)break;
+    if(spent>=budget-65536)break;
    }
   }
   throw new ProtocolException(log.toString());
@@ -51,9 +52,9 @@ final class SpeedProbe{
   long total=0,start=0,checkpoint=0,previous=0,finish=0;
   byte[] buf=new byte[32768];
   for(int pass=0;pass<2&&!cancelled;pass++){
-   long limit=Math.min(SIZE,2L*SIZE-spent);
+   long limit=Math.min(SIZE,budget-spent);
    if(limit<65536)break;
-   HttpURLConnection h=connection=(HttpURLConnection)url.openConnection();
+   HttpURLConnection h=connection=(HttpURLConnection)(wifi==null?url.openConnection():wifi.openConnection(url,Proxy.NO_PROXY));
    try{
     if(cancelled)throw new InterruptedIOException();
     h.setUseCaches(false);h.setInstanceFollowRedirects(false);
