@@ -51,4 +51,19 @@ public class SmartTest {
   Fake f=new Fake();f.scan();assertEquals("B8",f.result.codes());
   Fake slow=new Fake();slow.slow=true;slow.scan();assertTrue(slow.result==slow.original);
  }
+
+ @Test public void nsaFallbackKeepsLteMask()throws Exception{
+  String mask=Bands.encode(1,Arrays.asList(1,3,8,40));
+  Fake f=new Fake(){
+   @Override boolean set(Plan p){
+    assertEquals("LTE_AND_5G",p.want[0]);assertEquals(mask,p.want[1]);
+    if(p.codes().contains("n1"))return false;
+    current=p;return true;
+   }
+  };
+  Plan sa=Smart.pick(Collections.emptyList(),Arrays.asList(1,78));
+  f.manual(sa.anchored(mask));
+  assertEquals("Only_5G",sa.want[0]);
+  assertEquals("78",f.result.want[2]);assertEquals(mask,f.result.want[1]);
+ }
 }

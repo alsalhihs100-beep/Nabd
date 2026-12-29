@@ -82,6 +82,7 @@ final class AmberHome extends FrameLayout {
   if(g<4)return legacy==g?"✓":"";
   java.util.ArrayList<String> codes=new java.util.ArrayList<>();
   for(int n:g==4?lte:nr)codes.add((g==4?"B":"n")+n);
+  if(codes.size()>4)return codes.size()+" نطاقات";
   return String.join(" + ",codes);
  }
  void installPicker(){

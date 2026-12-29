@@ -74,7 +74,7 @@ public class Main extends Activity{
   delay=prefs.getInt("delay",5);alerts=prefs.getBoolean("alerts",true);
   LinearLayout shell=column();shell.setBackground(glass(Glass.SKY,0,0));setContentView(shell);
   head=line(shell,0);head.setPadding(d(18),d(8),d(18),d(4));
-  live=txt(head,"MC801A   /   18.0",13,mint,Gravity.LEFT);flex(live,0);
+  live=txt(head,"MC801A   /   18.1",13,mint,Gravity.LEFT);flex(live,0);
   txt(head,"نبض",25,white,Gravity.RIGHT).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   live.setPadding(d(9),d(5),d(9),d(5));live.setBackground(glass(Glass.PANE,0xffb05000,18));
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root=column();root.setPadding(d(12),0,d(12),d(6));scroll.addView(root);
@@ -192,7 +192,7 @@ public class Main extends Activity{
   if(writing){toast("انتظر اكتمال الطلب");return;}if(opened!=null)opened.dismiss();epoch++;stop();lock(false);atlas.reset();visible=false;active=false;Router old=router;router=new Router();pool.execute(()->old.clear());
   requested="";savedMode="";fastUntil=0;samples.clear();events.clear();last=null;clearScreen("…");
   nav.setVisibility(8);for(LinearLayout l:pages)l.setVisibility(8);
-  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   18.0");
+  front(false);amber.observed.reset();amber.clear();amber.update(null,"",false);loginPage.setVisibility(0);scroll.scrollTo(0,0);live.setText("MC801A   /   18.1");
  }
  LinearLayout monitor,editHost,footerHost,summary;
  TextView lead,insight,chartTitle;
@@ -489,6 +489,17 @@ public class Main extends Activity{
     if(!foreground)return;
     if(s==null){explain("تعذّرت القراءة","تحقق من اتصال الراوتر وجلسة الدخول.");return;}
     if(visible&&page==0&&quick!=null){
+     if("Only_5G".equals(quick.want[0])&&!quick.want[2].isEmpty()){
+      Plan anchored=quick.anchored(s.lte);
+      if(!s.lte.isEmpty()&&anchored.reason(s).isEmpty()){
+       new AlertDialog.Builder(Main.this).setTitle("كيف تريد تشغيل 5G؟")
+        .setMessage("مع 4G يحافظ على ترددات 4G المحفوظة ويجرّب ترددات 5G المختارة. اختر 5G فقط إذا كانت الشبكة تدعم الاتصال المستقل.")
+        .setPositiveButton("مع 4G • NSA",(d,i)->new Editor(s).confirm(anchored,false,true))
+        .setNeutralButton("5G فقط • SA",(d,i)->new Editor(s).confirm(quick,false,true))
+        .setNegativeButton("إلغاء",null).show();
+       return;
+      }
+     }
      String issue=quick.reason(s);
      if(!issue.isEmpty()){explain("تعذّر التطبيق",issue);return;}
      if(quick.matches(s)){matched(quick);return;}
@@ -665,15 +676,16 @@ public class Main extends Activity{
   void confirm(Plan p,boolean revert,boolean quick){
    String selectedOperator=amber.observed.operator;
    String issue=p.reason(state);if(!issue.isEmpty()){toast(issue);return;}
-   if(p.matches(state)){matched(p);return;}
+   if(p.matches(state)&&!p.keepLTE){matched(p);return;}
    String description=Bands.label(0,p.want[0]);
    for(int k=1;k<3;k++)if(!p.want[k].isEmpty())description+="\n‎"+Bands.label(k,p.want[k]);
    final boolean trial=Legacy.isLegacy(p.want[0])&&p.want[1].isEmpty()&&p.want[2].isEmpty();
    if(trial)description+="\nقد ينقطع الاتصال. أبقِ التطبيق مفتوحًا لمحاولة الاسترجاع عند الفشل.";
    if(p.want[0].equals("Only_5G"))description+="\nيتطلب 5G مستقلًا (SA). قد تفقد الخدمة عند فصل 4G.";
    if(p.want[0].equals("Only_GSM"))description+="\nحماية 2G أضعف.";
-   final boolean adaptive=!revert&&p.codes().contains(" + ");
-   if(adaptive)description+="\nإذا فشل الدمج، ستُجرّب الترددات المختارة تدريجيًا وقد يبقى 4G وحده.";
+   final boolean adaptive=!revert&&(p.codes().contains(" + ")||("Only_5G".equals(p.want[0])&&!p.want[2].isEmpty()));
+   if(p.keepLTE)description+="\nيبقى قفل 4G الحالي. إذا لم يتأكد اتصال 5G سنحاول استرجاع الإعداد السابق.";
+   else if(adaptive&&!"Only_5G".equals(p.want[0]))description+="\nإذا فشل الدمج، ستُجرّب الترددات المختارة تدريجيًا وقد يبقى 4G وحده.";
    if(p.want[0].equals("LTE_AND_5G"))description+="\nالدمج الفعلي يعتمد على الشبكة.";
    new AlertDialog.Builder(Main.this).setTitle(revert?"استرجاع الإعداد":"تأكيد التغيير").setMessage(trial?description:description+"\nقد ينقطع الإنترنت.").setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{
     if(!foreground||dead||!active||writing||!visible||page!=0||(quick?opened!=null:opened!=this))return;

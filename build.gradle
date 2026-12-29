@@ -6,8 +6,8 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 34
-        versionCode 39
-        versionName '18.0'
+        versionCode 40
+        versionName '18.1'
     }
     def signingFile = System.getenv('NABD_KEYSTORE')
     if (signingFile) {
@@ -28,7 +28,7 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix '.preview' }
+        debug { applicationIdSuffix '.preview181' }
         release { if (signingFile) signingConfig signingConfigs.original }
     }
     sourceSets {
